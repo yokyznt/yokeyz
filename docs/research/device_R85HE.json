@@ -1,0 +1,25 @@
+{
+ "id": 3123,
+ "vid": 12625,
+ "pid": 20521,
+ "name": "ry5088_sg9047_1m_8k",
+ "displayName": "R85HE",
+ "type": "keyboard",
+ "company": "AttackShark",
+ "sources": [
+  "akkogear",
+  "womier"
+ ],
+ "keyCount": 79,
+ "keyLayoutName": "Common79_SG9047",
+ "layer": 4,
+ "fnSysLayer": {
+  "win": 1,
+  "mac": 1
+ },
+ "magnetism": true,
+ "hasLightLayout": true,
+ "hasSideLight": true,
+ "hotSwap": true,
+ "reportRate": 8000
+}
