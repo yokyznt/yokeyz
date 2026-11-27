@@ -143,6 +143,26 @@ static class Prueba
         Ok("9 animación subida y corriendo", r[1] == 25, H(r) + $" ({cuadros.Count} cuadros, {sw.ElapsedMilliseconds} ms)");
     }
 
+    static void Prueba11()
+    {
+        Luces.Escribir(t, 0x07, 16, 0, 4, 8, 255, 0, 0);
+        Ok("11 luz del usuario devuelta", P(0x87)[..8].SequenceEqual(new byte[] { 0x87, 16, 0, 4, 8, 255, 0, 0 }), H(P(0x87)[..8]));
+    }
+
+    static void Prueba10()
+    {
+        var antes = P(0x87)[..8];
+        var archivo = Environment.GetEnvironmentVariable("YK_ANIM") ?? throw new InvalidOperationException("Falta YK_ANIM");
+        var nodo = JsonNode.Parse(File.ReadAllText(archivo))!;
+        var r = m["vivo.animacion"](JsonNode.Parse("{\"activo\":true,\"retrasoMs\":60,\"cuadros\":" + nodo["cuadros"]!.ToJsonString() + "}"));
+        var durante = P(0x87)[..8];
+        Thread.Sleep(3000);
+        m["vivo.animacion"](JsonNode.Parse("{\"activo\":false}"));
+        var despues = P(0x87)[..8];
+        Ok("10 vivo.animacion " + JsonSerializer.Serialize(r), durante[1] == 21 || durante[1] == 22, H(durante));
+        Ok("10b restaurado al detener", despues.SequenceEqual(antes), H(despues));
+    }
+
     static string Dif(byte[] a, byte[] b)
     {
         if (a.SequenceEqual(b)) return "";
@@ -274,6 +294,7 @@ static class Prueba
         t = Teclado.Abrir() ?? throw new InvalidOperationException("sin teclado");
         Modulos.Registrar(m, () => t);
         var pruebas = args.Length > 0 ? args[0].Split(',').Select(int.Parse).ToList() : new List<int> { 1, 2, 3, 4, 6, 5, 7, 8 };
+        if (pruebas.Count == 1 && pruebas[0] == 11) { Prueba11(); Console.WriteLine(string.Join("\n", log)); return 0; }
         var refArchivo = Path.Combine(salida, "foto-referencia.json");
         var inicio = Foto();
         if (!File.Exists(refArchivo)) File.WriteAllText(refArchivo, JsonSerializer.Serialize(inicio));
@@ -301,6 +322,8 @@ static class Prueba
                     case 7: Prueba7(); break;
                     case 8: Prueba8(respaldo); break;
                     case 9: Prueba9(); break;
+                    case 10: Prueba10(); break;
+                    case 11: Prueba11(); break;
                 }
             }
             catch (Exception e) { fallos++; L($"[EXCEPCION] prueba {p}: {e.GetType().Name} {e.Message}\n{e.StackTrace}"); }

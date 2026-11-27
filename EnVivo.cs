@@ -38,7 +38,16 @@ static class EnVivo
             IniciarPantalla();
             return new { };
         };
-        m["vivo.estado"] = _ => new { musica = actual == "musica", pantalla = actual == "pantalla", ganancia, zona };
+        m["vivo.animacion"] = a =>
+        {
+            bool activo = a?["activo"]?.GetValue<bool>() ?? false;
+            if (!activo) { Detener(); return new { }; }
+            var cuadros = a?["cuadros"]?.AsArray().Select(x => x!.AsArray().Select(y => y?.GetValue<string>() ?? "#000000").ToArray()).ToList() ?? throw new InvalidOperationException("Faltan cuadros");
+            if (cuadros.Count == 0) throw new InvalidOperationException("La animación no tiene cuadros");
+            int retraso = Math.Clamp(a?["retrasoMs"]?.GetValue<int>() ?? 80, 20, 5000);
+            return new { canal = IniciarAnimacion(cuadros, retraso) };
+        };
+        m["vivo.estado"] = _ => new { musica = actual == "musica", pantalla = actual == "pantalla", animacion = actual == "animacion", ganancia, zona };
     }
 
     public static void Cerrar() => Detener();
@@ -264,5 +273,135 @@ static class EnVivo
             catch { }
             Thread.Sleep(50);
         }
+    }
+
+    public static string Canal(List<(int r, int g, int b)[]> cuadros, out bool[] usados, out bool arcoiris, out (int r, int g, int b) dominante)
+    {
+        int n = cuadros[0].Length;
+        usados = new bool[n];
+        foreach (var f in cuadros)
+            for (int i = 0; i < n; i++)
+                if (Math.Max(f[i].r, Math.Max(f[i].g, f[i].b)) > 12) usados[i] = true;
+        double cv = 0;
+        double sx = 0, sy = 0, sr = 0, sg = 0, sb = 0, peso = 0;
+        int cuenta = 0;
+        foreach (var f in cuadros)
+        {
+            var lum = new List<double>();
+            for (int i = 0; i < n; i++)
+            {
+                if (!usados[i]) continue;
+                var (r, g, b) = f[i];
+                int mx = Math.Max(r, Math.Max(g, b)), mn = Math.Min(r, Math.Min(g, b));
+                lum.Add(mx);
+                if (mx > 40)
+                {
+                    double h = Tono(r, g, b), s = (mx - mn) / (double)mx;
+                    sx += Math.Cos(h) * s; sy += Math.Sin(h) * s; cuenta++;
+                    double w = s + 0.2;
+                    sr += r * w; sg += g * w; sb += b * w; peso += w;
+                }
+            }
+            if (lum.Count == 0) continue;
+            double media = lum.Average();
+            double desv = Math.Sqrt(lum.Sum(v => (v - media) * (v - media)) / lum.Count);
+            cv += desv / (media + 20);
+        }
+        cv /= cuadros.Count;
+        double r0 = cuenta > 0 ? Math.Sqrt(sx * sx + sy * sy) / cuenta : 1;
+        arcoiris = cuenta > 0 && r0 < 0.55;
+        dominante = peso > 0 ? ((int)(sr / peso), (int)(sg / peso), (int)(sb / peso)) : (255, 255, 255);
+        return cv < 0.3 ? "color" : "barras";
+    }
+
+    static double Tono(int r, int g, int b)
+    {
+        double R = r / 255.0, G = g / 255.0, B = b / 255.0;
+        double mx = Math.Max(R, Math.Max(G, B)), mn = Math.Min(R, Math.Min(G, B)), d = mx - mn;
+        if (d <= 0) return 0;
+        double h = mx == R ? (G - B) / d % 6 : mx == G ? (B - R) / d + 2 : (R - G) / d + 4;
+        return h / 6 * 2 * Math.PI;
+    }
+
+    public static byte[] Barras((int r, int g, int b)[] f, bool[] usados)
+    {
+        const int columnas = 21, filas = 6;
+        var col = new double[columnas];
+        for (int c = 0; c < columnas; c++)
+        {
+            double s = 0;
+            for (int fila = 0; fila < filas; fila++)
+            {
+                int i = c * filas + fila;
+                if (i >= f.Length || !usados[i]) continue;
+                s += Math.Max(f[i].r, Math.Max(f[i].g, f[i].b)) / 255.0;
+            }
+            col[c] = s;
+        }
+        var v = new byte[16];
+        for (int k = 0; k < 16; k++)
+        {
+            int a = k * columnas / 16, z = Math.Max(a + 1, (k + 1) * columnas / 16);
+            double m = 0;
+            for (int c = a; c < z; c++) m = Math.Max(m, col[c]);
+            v[k] = (byte)Math.Clamp(Math.Round(m * 1.4), 0, 6);
+        }
+        return v;
+    }
+
+    public static (int r, int g, int b) Promedio((int r, int g, int b)[] f, bool[] usados)
+    {
+        double sr = 0, sg = 0, sb = 0; int n = 0;
+        for (int i = 0; i < f.Length; i++)
+        {
+            if (!usados[i]) continue;
+            sr += f[i].r; sg += f[i].g; sb += f[i].b; n++;
+        }
+        if (n == 0) return (0, 0, 0);
+        return ((int)(sr / n), (int)(sg / n), (int)(sb / n));
+    }
+
+    static string IniciarAnimacion(List<string[]> crudos, int retraso)
+    {
+        if (actual != "") DetenerSinRestaurar();
+        var t = T();
+        Guardar(t);
+        var cuadros = crudos.Select(f => f.Select(Luces.DeHex).ToArray()).ToList();
+        string canal = Canal(cuadros, out var usados, out bool arcoiris, out var dom);
+        var p = Luces.LeerCrudo(t, 0x87);
+        int brillo = Math.Max(p.brillo, 1);
+        if (canal == "color") Luces.Escribir(t, 0x07, 21, p.vel, brillo, 0, 0, 0, 0);
+        else
+        {
+            double mx = Math.Max(dom.r, Math.Max(dom.g, dom.b));
+            double k = mx > 0 ? 255 / mx : 1;
+            Luces.Escribir(t, 0x07, 22, p.vel, brillo, arcoiris ? 0 : 4, (int)(dom.r * k), (int)(dom.g * k), (int)(dom.b * k));
+        }
+        actual = "animacion";
+        var c = new CancellationTokenSource();
+        corte = c;
+        var paquetes = cuadros.Select(f =>
+        {
+            if (canal == "color")
+            {
+                var (r, g, b) = Promedio(f, usados);
+                return new byte[] { 0x0E, (byte)r, (byte)g, (byte)b };
+            }
+            var pkt = new byte[24];
+            pkt[0] = 0x0D;
+            Barras(f, usados).CopyTo(pkt, 8);
+            return pkt;
+        }).ToList();
+        new Thread(() =>
+        {
+            var reloj = System.Diagnostics.Stopwatch.StartNew();
+            while (!c.IsCancellationRequested)
+            {
+                int k = (int)(reloj.ElapsedMilliseconds / retraso % paquetes.Count);
+                try { t.Enviar(paquetes[k], Suma.Bit7); } catch { break; }
+                Thread.Sleep(Math.Min(30, retraso));
+            }
+        }) { IsBackground = true, Name = "animacion" }.Start();
+        return canal;
     }
 }

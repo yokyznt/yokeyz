@@ -13,7 +13,7 @@
     invertir: '<path d="M7.5 19.5v-15M4.5 7.5l3-3 3 3M16.5 4.5v15M13.5 16.5l3 3 3-3"/>',
     cebolla: '<rect x="3.5" y="6.5" width="11" height="11" rx="2.5" opacity=".45"/><rect x="9.5" y="6.5" width="11" height="11" rx="2.5"/>',
     deshacer: '<path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5h9.5a5.5 5.5 0 0 1 0 11H11"/>',
-    subir: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>'
+    subir: '<path d="M7 5.5v13l11-6.5z"/>'
   };
   let limpiar = [];
   const reducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -183,7 +183,7 @@
 
   Paginas.animaciones = {
     titulo: 'Animaciones',
-    ayuda: 'Crea animaciones por tecla y súbelas: se reproducen solas, aunque cierres el programa.',
+    ayuda: 'Tu R85HE no guarda animaciones propias: se reproducen en vivo con Yokeyz abierto, o fija un cuadro como imagen.',
     async montar(v, acciones) {
       const d = App.modelo();
       const limites = await App.llamar('anim.limites').catch(() => ({ cuadrosMax: 255, retrasoMinMs: 10, retrasoMaxMs: 5000 }));
@@ -360,7 +360,7 @@
         biblioteca.splice(biblioteca.indexOf(anim) + 1, 0, a); abrir(a); guardar();
       }
       async function borrar() {
-        if (!(await App.dialogo('¿Borrar «' + anim.nombre + '»?', 'Solo se borra de esta PC; lo que ya subiste al teclado se queda.', { si: 'Borrar', peligro: true }))) return;
+        if (!(await App.dialogo('¿Borrar «' + anim.nombre + '»?', 'Solo se borra de esta PC.', { si: 'Borrar', peligro: true }))) return;
         biblioteca.splice(biblioteca.indexOf(anim), 1);
         if (!biblioteca.length) biblioteca.push({ id: nuevaId(), nombre: 'Arcoíris', retrasoMs: 80, cuadros: Anim.generar('arcoiris', {}, 32), gen: { efecto: 'arcoiris', params: {} } });
         abrir(biblioteca[0]); guardar();
@@ -471,27 +471,29 @@
         linea.classList.toggle('apagada', modoGen);
       }
 
-      const progreso = h('span', { class: 'subir-progreso' });
-      const textoSubir = h('span', {}, 'Subir al teclado');
-      const subir = h('button', { class: 'boton primario anim-subir', type: 'button' }, progreso, App.svg(ICO.subir), textoSubir);
-      subir.addEventListener('click', async () => {
+      let enVivo = false;
+      const textoVivo = h('span', {}, 'Reproducir en el teclado');
+      const vivo = h('button', { class: 'boton primario anim-subir', type: 'button' }, App.svg(ICO.subir), textoVivo);
+      const ponerVivo = x => { enVivo = x; vivo.classList.toggle('subiendo', x); textoVivo.textContent = x ? 'Detener en el teclado' : 'Reproducir en el teclado'; };
+      vivo.addEventListener('click', async () => {
+        if (enVivo) { await App.llamar('vivo.animacion', { activo: false }).catch(() => { }); ponerVivo(false); return; }
         const a = Anim.ajustarALimites(anim, limites);
-        if (a.cuadros.length !== anim.cuadros.length) App.aviso('Se ajustó a ' + a.cuadros.length + ' cuadros');
-        subir.disabled = true; subir.classList.add('subiendo');
-        const fin = Math.min(9000, 600 + a.cuadros.length * 45);
-        const t0 = performance.now();
-        const avance = x => { progreso.style.transform = 'scaleX(' + x + ')'; textoSubir.textContent = 'Subiendo ' + Math.round(x * 100) + ' %'; subir.dataset.progreso = Math.round(x * 100); };
-        avance(0);
-        const anima = setInterval(() => avance(Math.min(0.95, (performance.now() - t0) / fin)), 50);
         try {
-          await App.llamar('anim.subir', { cuadros: a.cuadros, retrasoMs: a.retrasoMs }, { guardar: true });
-          clearInterval(anima); avance(1); textoSubir.textContent = 'Subida';
-          App.aviso('«' + anim.nombre + '» ya corre en tu teclado');
-        } catch (e) { clearInterval(anima); } finally {
-          setTimeout(() => { subir.classList.remove('subiendo'); progreso.style.transform = 'scaleX(0)'; textoSubir.textContent = 'Subir al teclado'; subir.disabled = false; delete subir.dataset.progreso; }, 900);
-        }
+          const r = await App.llamar('vivo.animacion', { activo: true, cuadros: a.cuadros, retrasoMs: a.retrasoMs });
+          ponerVivo(true);
+          App.aviso(r && r.canal === 'color' ? 'En vivo: todo el teclado cambia de color con la animación' : 'En vivo: la animación se muestra como barras por columna');
+        } catch (e) { }
       });
-      acciones.append(subir);
+      limpiar.push(() => { if (enVivo) App.llamar('vivo.animacion', { activo: false }).catch(() => { }); });
+      const capaFija = h('select', { class: 'campo', 'aria-label': 'Imagen donde guardar' }, [1, 2, 3, 4, 5].map(n => h('option', { value: n - 1 }, 'Imagen ' + n)));
+      const fijar = App.boton('Fijar cuadro', async () => {
+        const capa = Number(capaFija.value);
+        if (!(await App.dialogo('¿Fijar este cuadro como imagen ' + (capa + 1) + '?', 'Reemplaza esa imagen del teclado por el cuadro que ves. Queda guardada aunque cierres Yokeyz.', { si: 'Fijar' }))) return;
+        if (enVivo) { await App.llamar('vivo.animacion', { activo: false }).catch(() => { }); ponerVivo(false); }
+        await App.llamar('pintar.poner', { capa, colores: Anim.normalizarCuadro(anim.cuadros[actual] || Anim.vacio()) }, { guardar: true });
+        App.aviso('Cuadro fijado en la imagen ' + (capa + 1));
+      }, 'chico');
+      acciones.append(capaFija, fijar, vivo);
 
       const teclas = e => {
         if (e.target.closest('input, textarea, select, [contenteditable], dialog')) return;

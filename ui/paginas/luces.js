@@ -1,10 +1,11 @@
 (function () {
   const { h } = App;
   const MODOS = ['Apagado', 'Fijo', 'Respiración', 'Neón', 'Ola', 'Onda al pulsar', 'Gotas', 'Serpiente', 'Reactivo', 'Converger', 'Seno', 'Caleidoscopio', 'Ola en línea', 'Imagen por tecla', 'Láser', 'Ola circular', 'Arcoíris', 'Lluvia', 'Meteoro', 'Reactivo breve', 'Música patrones', 'Pantalla', 'Música barras', 'Tren', 'Fuegos artificiales', 'Animación propia'];
-  const LATERAL = ['Apagado', 'Fijo', 'Respiración', 'Neón', 'Ola', 'Serpiente', 'Música'];
-  const SIN_COLOR = [0, 13, 21, 25];
-  const SIN_VEL = [0, 1, 13, 20, 21, 22, 25];
-  const DIRECCION = { 4: ['Derecha', 'Izquierda', 'Abajo', 'Arriba'], 7: ['Zigzag', 'Espiral'], 20: ['Vertical', 'Centro', 'Izquierda'], 22: ['Vertical', 'Centro', 'Izquierda'] };
+  const DISPONIBLES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 19, 9, 10, 11, 12, 14, 15, 16, 17, 18, 13];
+  const LATERAL = ['Apagado', 'Fijo', 'Respiración', 'Neón', 'Ola', 'Serpiente'];
+  const SIN_COLOR = [0, 3, 13];
+  const SIN_VEL = [0, 1, 13];
+  const DIRECCION = { 4: ['Derecha', 'Izquierda', 'Abajo', 'Arriba'], 7: ['Zigzag', 'Espiral'], 11: ['Hacia fuera', 'Hacia dentro'], 12: ['Derecha', 'Izquierda'], 15: ['Antihorario', 'Horario'] };
 
   function efectoDe(modo, l) {
     const c = l.color || '#ffffff';
@@ -75,16 +76,19 @@
         paradas.push(animar(f => vista.pintar(Anim.cuadro(ef, p, f, null, { brillo: l.modo === 0 ? 0 : brilloGlobal() })), periodo));
       }
 
-      const tarjetas = MODOS.map((n, i) => {
+      const tarjetas = DISPONIBLES.map(i => {
+        const n = MODOS[i];
         const tira = h('span', { class: 'modo-tira' }, Array.from({ length: 10 }, () => h('i')));
         const b = h('button', { class: 'modo', type: 'button', 'aria-pressed': i === l.modo ? 'true' : 'false', onclick: () => cambiar({ modo: i }) }, h('span', { class: 'modo-cabeza' }, h('span', { class: 'modo-nombre' }, n), h('span', { class: 'mono' }, String(i).padStart(2, '0'))), tira);
         b._tira = [...tira.childNodes];
+        b._modo = i;
         return b;
       });
       const columnas = Array.from({ length: 10 }, (_, k) => d.teclas.filter(t => Math.min(9, Math.floor((t.x + t.w / 2) / d.ancho * 10)) === k).map(t => t.i));
       const luz = c => { const n = parseInt(c.slice(1), 16); return (n >> 16 & 255) + (n >> 8 & 255) + (n & 255); };
       tiras = animar(f => {
-        tarjetas.forEach((b, i) => {
+        tarjetas.forEach(b => {
+          const i = b._modo;
           if (i === 0) { b._tira.forEach(x => { x.style.background = ''; }); return; }
           const [ef, p] = efectoDe(i, Object.assign({}, l, { color: '#ffffff', arcoiris: i !== 1 && i !== 2 }));
           const c = i === 13 ? null : Anim.cuadro(ef, p, f, null);
@@ -105,7 +109,7 @@
       const capaCaja = h('div', { class: 'control' });
 
       function controles() {
-        tarjetas.forEach((b, i) => b.setAttribute('aria-pressed', i === l.modo ? 'true' : 'false'));
+        tarjetas.forEach(b => b.setAttribute('aria-pressed', b._modo === l.modo ? 'true' : 'false'));
         vel.desactivar(SIN_VEL.includes(l.modo));
         color.style.display = SIN_COLOR.includes(l.modo) ? 'none' : '';
         arc.style.display = SIN_COLOR.includes(l.modo) || l.modo === 0 ? 'none' : '';

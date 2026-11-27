@@ -7,7 +7,8 @@ static class Luces
     public const int Posiciones = 126;
     public const int CuadrosMax = 255;
     static readonly int[] Comunes = { 0xFF0000, 0xFF8000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0xFF00FF };
-    static readonly int[] LateralModos = { 0, 1, 2, 3, 4, 5, 6 };
+    static readonly int[] LateralModos = { 0, 1, 2, 3, 4, 5 };
+    static readonly int[] ModosR85 = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22 };
 
     public static void Registrar(Dictionary<string, Func<JsonNode?, object?>> m, Func<Teclado?> teclado)
     {
@@ -27,15 +28,6 @@ static class Luces
             return new { };
         };
         m["anim.limites"] = _ => new { cuadrosMax = CuadrosMax, retrasoMinMs = 10, retrasoMaxMs = 5000 };
-        m["anim.subir"] = a =>
-        {
-            var t = T();
-            var cuadros = a?["cuadros"]?.AsArray() ?? throw new InvalidOperationException("Faltan cuadros");
-            int retraso = Math.Clamp(a?["retrasoMs"]?.GetValue<int>() ?? 100, 10, 5000);
-            var lista = cuadros.Select(c => c!.AsArray().Select(x => x?.GetValue<string>() ?? "#000000").ToArray()).ToList();
-            SubirAnimacion(t, lista, retraso);
-            return new { cuadros = lista.Count };
-        };
     }
 
     static int Capa(JsonNode? a)
@@ -103,7 +95,7 @@ static class Luces
         var p = LeerCrudo(t, 0x87);
         var act = (dynamic)Describir(p, true);
         int modo = a?["modo"]?.GetValue<int>() ?? (int)act.modo;
-        if (modo < 0 || modo > 25) throw new InvalidOperationException("Efecto inválido");
+        if (!ModosR85.Contains(modo)) throw new InvalidOperationException("Tu teclado no tiene ese efecto");
         int vel = Math.Clamp(a?["velocidad"]?.GetValue<int>() ?? (int)act.velocidad, 0, 4);
         int brillo = Math.Clamp(a?["brillo"]?.GetValue<int>() ?? (int)act.brillo, 0, 4);
         bool arcoiris = a?["arcoiris"]?.GetValue<bool>() ?? (bool)act.arcoiris;
