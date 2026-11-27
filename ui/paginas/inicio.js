@@ -14,8 +14,8 @@
         const img = (await App.llamar('pintar.leer', { capa: l.capa || 0 })).colores;
         vista.pintar(img);
       } else {
-        const [ef, p] = App.efectoDe(l ? l.modo : 16, l || { color: '#ffffff', arcoiris: true, velocidad: 2 });
-        parar = App.animar(f => vista.pintar(Anim.cuadro(ef, p, f)), 5000);
+        const ls = l || { modo: 4, color: '#ffffff', arcoiris: true, velocidad: 2 };
+        parar = App.animar(f => vista.pintar(Firmware.cuadro(ls.modo, ls, f, d)), 5200 - (ls.velocidad || 0) * 900);
       }
       const perfiles = App.segmentado(['Perfil 1', 'Perfil 2', 'Perfil 3', 'Perfil 4'], e.perfil || 0, async i => {
         await App.llamar('perfil.poner', { n: i }, { guardar: true });

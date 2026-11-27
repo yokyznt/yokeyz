@@ -1,6 +1,6 @@
 (function () {
   const { h } = App;
-  const MODOS = ['Apagado', 'Fijo', 'Respiración', 'Neón', 'Ola', 'Onda al pulsar', 'Gotas', 'Serpiente', 'Reactivo', 'Converger', 'Seno', 'Caleidoscopio', 'Ola en línea', 'Imagen por tecla', 'Láser', 'Ola circular', 'Arcoíris', 'Lluvia', 'Meteoro', 'Reactivo breve', 'Música patrones', 'Pantalla', 'Música barras', 'Tren', 'Fuegos artificiales', 'Animación propia'];
+  const MODOS = ['Apagado', 'Fijo', 'Respiración', 'Neón', 'Ola', 'Onda al pulsar', 'Gotas', 'Serpiente', 'Reactivo', 'Converger', 'Seno', 'Caleidoscopio', 'Ola en línea', 'Imagen por tecla', 'Láser', 'Ola circular', 'Destellos', 'Lluvia', 'Meteoro', 'Reactivo breve', 'Música patrones', 'Pantalla', 'Música barras', 'Tren', 'Fuegos artificiales', 'Animación propia'];
   const DISPONIBLES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 19, 9, 10, 11, 12, 14, 15, 16, 17, 18, 13];
   const LATERAL = ['Apagado', 'Fijo', 'Respiración', 'Neón', 'Ola', 'Serpiente'];
   const SIN_COLOR = [0, 3, 13];
@@ -47,6 +47,7 @@
   }
   App.animar = animar;
   App.efectoDe = efectoDe;
+  App.vistaFirmware = (modo, l, f, d) => Firmware.cuadro(modo, l, f, d);
 
   let paradas = [], tiras = null;
 
@@ -71,9 +72,8 @@
           vista.pintar(imagen.map(c => escalar(c, brilloGlobal())));
           return;
         }
-        const [ef, p] = efectoDe(l.modo, l);
         const periodo = 5200 - (l.velocidad || 0) * 900;
-        paradas.push(animar(f => vista.pintar(Anim.cuadro(ef, p, f, null, { brillo: l.modo === 0 ? 0 : brilloGlobal() })), periodo));
+        paradas.push(animar(f => vista.pintar(Firmware.cuadro(l.modo, l, f, d).map(c => escalar(c, brilloGlobal()))), periodo));
       }
 
       const tarjetas = DISPONIBLES.map(i => {
@@ -90,8 +90,7 @@
         tarjetas.forEach(b => {
           const i = b._modo;
           if (i === 0) { b._tira.forEach(x => { x.style.background = ''; }); return; }
-          const [ef, p] = efectoDe(i, Object.assign({}, l, { color: '#ffffff', arcoiris: i !== 1 && i !== 2 }));
-          const c = i === 13 ? null : Anim.cuadro(ef, p, f, null);
+          const c = i === 13 ? null : Firmware.cuadro(i, Object.assign({}, l, { color: '#ffffff', arcoiris: i !== 1 && i !== 2 }), f, d);
           b._tira.forEach((x, k) => {
             if (i === 13) { x.style.background = ['#ff2d55', '#ffd400', '#2fe06a', '#00d1ff', '#8a3dff'][k % 5]; return; }
             let mejor = '#000000';
