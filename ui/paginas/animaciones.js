@@ -1,6 +1,7 @@
 (function () {
   const { h } = App;
   const NEGRO = '#000000';
+  const N_EFECTO = 64, MS_EFECTO = 50;
   const ICO = {
     mas: '<path d="M12 5v14M5 12h14"/>',
     duplicar: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
@@ -13,10 +14,17 @@
     invertir: '<path d="M7.5 19.5v-15M4.5 7.5l3-3 3 3M16.5 4.5v15M13.5 16.5l3 3 3-3"/>',
     cebolla: '<rect x="3.5" y="6.5" width="11" height="11" rx="2.5" opacity=".45"/><rect x="9.5" y="6.5" width="11" height="11" rx="2.5"/>',
     deshacer: '<path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5h9.5a5.5 5.5 0 0 1 0 11H11"/>',
-    subir: '<path d="M7 5.5v13l11-6.5z"/>'
+    pausa: '<path d="M9 5.5v13M15 5.5v13"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    editar: '<path d="M4.5 19.5h4l10-10-4-4-10 10z"/>',
+    fijar: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="m4.5 15.5 4-4 3.5 3.5 2.5-2.5 5 5"/>',
+    teclado: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>'
   };
   let limpiar = [];
   const reducido = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const copiar = x => JSON.parse(JSON.stringify(x));
+  const leerLocal = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch (e) { return def; } };
+  const guardarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
 
   function miniatura(canvas, cuadro, d) {
     const g = canvas.getContext('2d');
@@ -46,28 +54,6 @@
     return mejor;
   }
 
-  const activos = new Set();
-  function animarEnHover(disparador, canvas, d, fuente, quieto) {
-    let raf = 0, t0 = 0, cs = null, k0 = -1;
-    const paso = t => {
-      raf = requestAnimationFrame(paso);
-      const k = Math.floor((t - t0) / cs.ms) % cs.cuadros.length;
-      if (k !== k0) { k0 = k; miniatura(canvas, cs.cuadros[k], d); }
-    };
-    const parar = () => { if (!raf) return; cancelAnimationFrame(raf); raf = 0; activos.delete(parar); miniatura(canvas, quieto(), d); };
-    const iniciar = () => {
-      if (raf || reducido()) return;
-      cs = fuente();
-      if (!cs.cuadros.length) return;
-      t0 = performance.now(); k0 = -1; raf = requestAnimationFrame(paso); activos.add(parar);
-    };
-    disparador.addEventListener('pointerenter', iniciar);
-    disparador.addEventListener('pointerleave', parar);
-    disparador.addEventListener('focus', iniciar);
-    disparador.addEventListener('blur', parar);
-    miniatura(canvas, quieto(), d);
-  }
-
   function nuevaId() { return 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   const boIco = (nombre, etiqueta, fn, clase) => h('button', { class: 'anim-ico ' + (clase || ''), type: 'button', 'aria-label': etiqueta, title: etiqueta, onclick: fn }, App.svg(ICO[nombre]));
 
@@ -78,7 +64,6 @@
       const inp = h('input', { type: 'color', value: valor, 'aria-label': p.nombre });
       const pastilla = h('label', { class: 'gen-color', style: { '--c': valor } }, inp, h('span', { class: 'gen-color-punto' }), h('span', { class: 'gen-color-nombre' }, p.nombre), h('span', { class: 'mono gen-color-hex' }, valor));
       inp.addEventListener('input', () => { pastilla.style.setProperty('--c', inp.value); pastilla.lastChild.textContent = inp.value; alCambiar(inp.value); });
-      pastilla.esColor = true;
       return pastilla;
     }
     if (p.tipo === 'opcion') {
@@ -91,7 +76,7 @@
       return h('div', { class: 'control' }, h('div', { class: 'control-cabeza' }, h('span', {}, p.nombre)), inp);
     }
     if (p.tipo === 'colores') {
-      let lista = (valor || []).slice();
+      const lista = (valor || []).slice();
       const caja = h('div', { class: 'fila colores-lista' });
       const pinta = () => {
         caja.innerHTML = '';
@@ -108,8 +93,8 @@
       return h('div', { class: 'control' }, h('div', { class: 'control-cabeza' }, h('span', {}, p.nombre)), caja);
     }
     if (p.tipo === 'tecla') {
-      const b = App.boton(valor >= 0 ? 'Tecla elegida' : 'Centro', () => alCambiar('elegir'), 'chico');
-      return h('div', { class: 'control control-linea' }, h('div', { class: 'control-cabeza' }, h('span', {}, p.nombre)), b);
+      const tecla = valor >= 0 ? (App.modelo().teclas.find(t => t.i === valor) || {}).t : '';
+      return h('div', { class: 'control an-tecla' }, h('div', { class: 'control-cabeza' }, h('span', {}, p.nombre), h('span', { class: 'valor' }, tecla || 'Centro')), App.boton('Elegir en el teclado', () => alCambiar('elegir'), 'chico'));
     }
     return h('div');
   }
@@ -183,12 +168,12 @@
 
   Paginas.animaciones = {
     titulo: 'Animaciones',
-    ayuda: 'Tu R85HE no guarda animaciones propias: se reproducen en vivo con Yokeyz abierto, o fija un cuadro como imagen.',
-    async montar(v, acciones) {
+    ayuda: 'Elige un efecto o una animación tuya y ponla en tu teclado.',
+    async montar(v) {
       const d = App.modelo();
       const limites = await App.llamar('anim.limites').catch(() => ({ cuadrosMax: 255, retrasoMinMs: 10, retrasoMaxMs: 5000 }));
       let biblioteca = await App.llamar('datos.leer', { nombre: 'animaciones' }).catch(() => null);
-      if (!Array.isArray(biblioteca) || !biblioteca.length) {
+      if (!Array.isArray(biblioteca)) {
         biblioteca = [
           { id: nuevaId(), nombre: 'Pulso WASD', retrasoMs: 50, cuadros: Anim.generar('wasd', {}, 48), gen: { efecto: 'wasd', params: {} } },
           { id: nuevaId(), nombre: 'Aurora', retrasoMs: 60, cuadros: Anim.generar('aurora', {}, 48), gen: { efecto: 'aurora', params: {} } },
@@ -196,216 +181,169 @@
           { id: nuevaId(), nombre: 'Hola', retrasoMs: 70, cuadros: Anim.generar('texto', { texto: 'HOLA' }, 64), gen: { efecto: 'texto', params: { texto: 'HOLA' } } }
         ];
       }
-      let anim = biblioteca[0];
-      let enVivo = false, canalVivo = 'barras';
-      const dm = App.modelo();
-      const esTecla = new Set(dm.teclas.map(t => t.i));
-      const brilloDe = x => { const n = parseInt(x.slice(1), 16); return Math.max(n >> 16 & 255, n >> 8 & 255, n & 255) / 255; };
-      function simular(cuadro, canal) {
-        const salida = Anim.vacio();
-        if (canal === 'color') {
-          let r = 0, g = 0, b = 0;
-          dm.teclas.forEach(t => { const n = parseInt((cuadro[t.i] || '#000000').slice(1), 16); r += n >> 16 & 255; g += n >> 8 & 255; b += n & 255; });
-          const k = dm.teclas.length || 1, mx = Math.max(r, g, b) / k;
-          const f = mx > 0 ? Math.min(2.2, 255 / mx) : 1;
-          const hex = Anim.aHex([r / k * f, g / k * f, b / k * f]);
-          dm.teclas.forEach(t => { salida[t.i] = hex; });
-          return salida;
-        }
-        const ahora = performance.now() / 1000;
-        for (let k = 0; k < 8; k++) {
-          const a = Math.floor(k * 21 / 8), z = Math.max(a + 1, Math.floor((k + 1) * 21 / 8));
-          let mejor = 0;
-          for (let col = a; col < z; col++) {
-            let s = 0, n = 0;
-            for (let fila = 0; fila < 6; fila++) { const i = col * 6 + fila; if (!esTecla.has(i)) continue; s += brilloDe(cuadro[i] || '#000000'); n++; }
-            if (n) mejor = Math.max(mejor, s / n);
-          }
-          const filas = Math.round(Math.min(1, mejor) * 6);
-          const hex = Anim.aHex(Anim.hsv((k / 8 + ahora * 0.15) % 1, 1, 1));
-          for (let col = a; col < z; col++) for (let fila = 0; fila < 6; fila++) if (5 - fila < filas && esTecla.has(col * 6 + fila)) salida[col * 6 + fila] = hex;
-        }
-        return salida;
+      const efectos = Anim.listaEfectos();
+      const ajustesEf = leerLocal('yk-anim-efectos', {});
+      const paramsDe = id => (ajustesEf[id] = ajustesEf[id] || {});
+
+      const cache = new Map();
+      let presupuesto = Infinity;
+      function cuadrosEfecto(id, params) {
+        const k = id + JSON.stringify(params || {});
+        let cs = cache.get(k);
+        if (cs) { cache.delete(k); cache.set(k, cs); return cs; }
+        if (presupuesto <= 0) return [];
+        presupuesto--;
+        cs = Anim.generar(id, params || {}, N_EFECTO);
+        cache.set(k, cs);
+        if (cache.size > 60) cache.delete(cache.keys().next().value);
+        return cs;
       }
-      let actual = 0, reproduciendo = true, velocidad = 1, cebolla = false, color = '#ffffff', herramienta = 0;
-      let modoGen = false, gen = anim.gen ? JSON.parse(JSON.stringify(anim.gen)) : { efecto: 'arcoiris', params: {} };
-      let nGen = Math.min(anim.cuadros.length || 48, limites.cuadrosMax);
-      let elegirTecla = false;
+
+      const guardado = leerLocal('yk-anim-sel', 'e:arcoiris');
+      let sel = { tipo: 'efecto', id: 'arcoiris' };
+      if (typeof guardado === 'string' && guardado.startsWith('p:')) { const a = biblioteca.find(x => x.id === guardado.slice(2)); if (a) sel = { tipo: 'propia', anim: a }; }
+      else if (typeof guardado === 'string' && efectos.some(e => 'e:' + e.id === guardado)) sel = { tipo: 'efecto', id: guardado.slice(2) };
+
+      const esEfecto = () => sel.tipo === 'efecto';
+      const cuadrosSel = () => esEfecto() ? cuadrosEfecto(sel.id, paramsDe(sel.id)) : sel.anim.cuadros;
+      const retrasoSel = () => esEfecto() ? MS_EFECTO : sel.anim.retrasoMs;
+      const nombreSel = () => esEfecto() ? (efectos.find(e => e.id === sel.id) || {}).nombre : sel.anim.nombre;
+
+      let actual = 0, reproduciendo = true, ultimo = 0, editando = false, elegirTecla = false;
+      let cebolla = false, color = '#ffffff', herramienta = 0;
       const historial = [];
 
       let guardarT = 0;
       const guardar = () => { clearTimeout(guardarT); guardarT = setTimeout(() => App.llamar('datos.guardar', { nombre: 'animaciones', valor: biblioteca }, { silencio: true }).catch(() => { }), 600); };
-      const recordar = () => { historial.push({ anim, cuadros: anim.cuadros.map(c => c.slice()), actual }); if (historial.length > 40) historial.shift(); };
-      function deshacer() {
-        const e = historial.pop();
-        if (!e) return;
-        if (e.anim !== anim) { historial.length = 0; return; }
-        anim.cuadros = e.cuadros; actual = Math.min(e.actual, anim.cuadros.length - 1);
-        modoGen = false; pintarModo(); pintarLinea(); pintarBiblioteca(); guardar();
+
+      let puesto = false, canal = leerLocal('yk-anim-canal', 'barras') === 'color' ? 'color' : 'barras', enviarT = 0;
+      async function enviar() {
+        const a = Anim.ajustarALimites({ nombre: nombreSel(), retrasoMs: retrasoSel(), cuadros: cuadrosSel() }, limites);
+        await App.llamar('vivo.animacion', { activo: true, cuadros: a.cuadros, retrasoMs: a.retrasoMs, canal });
+      }
+      function actualizarTeclado() {
+        if (!puesto) return;
+        clearTimeout(enviarT);
+        enviarT = setTimeout(() => { if (puesto) enviar().catch(() => { }); }, 400);
+      }
+      async function quitar() {
+        clearTimeout(enviarT);
+        if (!puesto) return;
+        puesto = false; pintarPoner();
+        await App.llamar('vivo.animacion', { activo: false }).catch(() => { });
       }
 
-      const tk = h('div', { class: 'heroe-tk' });
+      const tk = h('div', { class: 'heroe-tk an-tk' });
       const vista = crearTeclado(tk, {
         datos: d, alTocar: (i, tipo) => {
-          if (elegirTecla) { gen.params.origen = i; elegirTecla = false; tk.classList.remove('eligiendo'); pintarGenerador(); recalcular(); App.aviso('Origen elegido'); return; }
-          if (modoGen) { modoGen = false; pintarModo(); }
+          if (elegirTecla) { paramsDe(sel.id).origen = i; elegirTecla = false; tk.classList.remove('eligiendo'); guardarLocal('yk-anim-efectos', ajustesEf); pintarAjustes(); pintarCuadro(); actualizarTeclado(); return; }
+          if (!editando || esEfecto()) return;
           if (tipo === 'inicio') recordar();
           reproduciendo = false; botonPlay();
-          const c = anim.cuadros[actual];
-          if (herramienta === 1) { if (tipo === 'inicio') anim.cuadros[actual] = Anim.rellenar(c, i, color); }
+          const cs = sel.anim.cuadros, c = cs[actual];
+          if (herramienta === 1) { if (tipo === 'inicio') cs[actual] = Anim.rellenar(c, i, color); }
           else c[i] = herramienta === 2 ? NEGRO : color;
-          pintarCuadro(); refrescarMini(actual); guardar();
+          pintarCuadro(); refrescarMini(actual); guardar(); actualizarTeclado();
         }
       });
 
-      const contador = h('span', { class: 'mono contador' });
-      const play = h('button', { class: 'redondo play', type: 'button', onclick: () => { reproduciendo = !reproduciendo; botonPlay(); } });
-      function botonPlay() {
-        play.innerHTML = '';
-        play.append(App.svg(reproduciendo ? '<path d="M9 5.5v13M15 5.5v13"/>' : '<path d="M8 5.5v13l10.5-6.5z"/>'));
-        play.setAttribute('aria-label', reproduciendo ? 'Pausa' : 'Reproducir');
-        play.title = reproduciendo ? 'Pausa (espacio)' : 'Reproducir (espacio)';
-        play.classList.toggle('pausado', !reproduciendo);
-      }
-      botonPlay();
-
-      let previaGen = [];
-      const cuadrosVisibles = () => modoGen ? previaGen : anim.cuadros;
       function pintarCuadro() {
-        const cs = cuadrosVisibles();
-        if (!cs.length) { vista.pintar([]); contador.textContent = '00 / 00'; return; }
+        const cs = cuadrosSel();
+        if (!cs.length) { vista.pintar([]); return; }
         actual = Math.min(actual, cs.length - 1);
         let c = cs[actual];
-        if (cebolla && !modoGen && !reproduciendo && actual > 0) c = Anim.cebolla(c, cs[actual - 1], 0.3);
-        vista.pintar(enVivo ? simular(c, canalVivo) : c);
+        if (editando && cebolla && !reproduciendo && actual > 0) c = Anim.cebolla(c, cs[actual - 1], 0.3);
+        vista.pintar(c);
+        if (!editando) return;
         contador.textContent = String(actual + 1).padStart(2, '0') + ' / ' + String(cs.length).padStart(2, '0');
         const botones = linea.querySelectorAll('.cuadro:not(.cuadro-mas)');
-        botones.forEach((x, k) => { const si = k === actual && !modoGen; x.classList.toggle('activo', si); x.setAttribute('aria-current', si ? 'true' : 'false'); });
+        botones.forEach((x, k) => { x.classList.toggle('activo', k === actual); x.setAttribute('aria-current', k === actual ? 'true' : 'false'); });
         const b = botones[actual];
-        if (b && !modoGen) {
-          const l = b.offsetLeft, r = l + b.offsetWidth;
-          if (l < linea.scrollLeft || r > linea.scrollLeft + linea.clientWidth) linea.scrollLeft = l - 12;
-        }
+        if (b) { const l = b.offsetLeft, r = l + b.offsetWidth; if (l < linea.scrollLeft || r > linea.scrollLeft + linea.clientWidth) linea.scrollLeft = l - 12; }
       }
 
-      let raf = 0, ultimo = 0;
+      const minis = [];
+      let ultimoMini = 0;
+      function animarMinis(t) {
+        if (t - ultimoMini < 40) return;
+        ultimoMini = t;
+        const quieto = reducido();
+        presupuesto = 2;
+        for (const m of minis) {
+          if (!m.cv.isConnected) continue;
+          const f = m.fuente();
+          if (!f.cuadros.length) continue;
+          const k = quieto ? -2 : Math.floor(t / Math.max(60, f.ms)) % f.cuadros.length;
+          if (k === m.k && f.cuadros === m.cs) continue;
+          m.k = k; m.cs = f.cuadros;
+          miniatura(m.cv, quieto ? representativo(f.cuadros) : f.cuadros[k], d);
+        }
+        presupuesto = Infinity;
+      }
+
+      let raf = 0;
       function bucle(t) {
         raf = requestAnimationFrame(bucle);
-        const cs = cuadrosVisibles();
-        const espera = (modoGen ? gen.retraso || anim.retrasoMs : anim.retrasoMs) / velocidad;
-        if (reproduciendo && cs.length && t - ultimo >= espera) { ultimo = t; actual = (actual + 1) % cs.length; pintarCuadro(); }
+        const cs = cuadrosSel();
+        if (reproduciendo && cs.length && t - ultimo >= retrasoSel()) { ultimo = t; actual = (actual + 1) % cs.length; pintarCuadro(); }
+        animarMinis(t);
       }
       raf = requestAnimationFrame(bucle);
       limpiar.push(() => cancelAnimationFrame(raf));
 
-      const linea = h('div', { class: 'linea-tiempo', role: 'list' });
-      const cuentaCuadros = h('span', { class: 'mono tenue linea-cuenta' });
-      let arrastre = -1;
-      function mover(de, a) {
-        if (a < 0 || a >= anim.cuadros.length || de === a) return;
-        recordar();
-        const [m] = anim.cuadros.splice(de, 1);
-        anim.cuadros.splice(a, 0, m);
-        actual = a; pintarLinea(); pintarBiblioteca(); guardar();
-        const b = linea.querySelectorAll('.cuadro')[a];
-        if (b) b.focus();
+      function tarjeta(nombre, fuente, alElegir, clave) {
+        const cv = h('canvas', { width: 216, height: 84 });
+        const b = h('button', { class: 'an-tarjeta', type: 'button', 'data-clave': clave, 'aria-pressed': 'false', title: nombre, onclick: alElegir }, cv, h('span', { class: 'an-tarjeta-n' }, nombre));
+        minis.push({ cv, fuente, k: -1, cs: null });
+        return b;
       }
-      function pintarLinea() {
-        linea.innerHTML = '';
-        anim.cuadros.forEach((c, k) => {
-          const cv = h('canvas', { width: 156, height: 62 });
-          miniatura(cv, c, d);
-          const b = h('button', { class: 'cuadro', type: 'button', draggable: 'true', role: 'listitem', 'aria-label': 'Cuadro ' + (k + 1), title: 'Cuadro ' + (k + 1) + ' · Alt+flechas para mover' }, cv, h('span', { class: 'mono' }, String(k + 1).padStart(2, '0')));
-          b.addEventListener('click', () => { modoGen = false; reproduciendo = false; botonPlay(); actual = k; pintarCuadro(); pintarModo(); });
-          b.addEventListener('keydown', e => {
-            if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); mover(k, k + (e.key === 'ArrowLeft' ? -1 : 1)); }
-            else if (e.key === 'Delete') { e.preventDefault(); actual = k; opCuadro('borrar'); }
-          });
-          b.addEventListener('dragstart', e => { arrastre = k; b.classList.add('arrastra'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(k)); });
-          b.addEventListener('dragend', () => { b.classList.remove('arrastra'); linea.querySelectorAll('.destino').forEach(x => x.classList.remove('destino')); });
-          b.addEventListener('dragover', e => { if (arrastre < 0) return; e.preventDefault(); b.classList.toggle('destino', arrastre !== k); });
-          b.addEventListener('dragleave', () => b.classList.remove('destino'));
-          b.addEventListener('drop', e => {
-            e.preventDefault(); b.classList.remove('destino');
-            const de = arrastre; arrastre = -1;
-            if (de >= 0 && de !== k) mover(de, k);
-          });
-          linea.append(b);
+      const claveSel = () => esEfecto() ? 'e:' + sel.id : 'p:' + sel.anim.id;
+      function marcarGaleria() {
+        const k = claveSel();
+        galeria.querySelectorAll('.an-tarjeta[data-clave]').forEach(b => {
+          const si = b.dataset.clave === k;
+          b.setAttribute('aria-pressed', si ? 'true' : 'false');
+          if (si) { const g = galeria.getBoundingClientRect(), r = b.getBoundingClientRect(); if (r.bottom < g.top || r.top > g.bottom) galeria.scrollTop += r.top - g.top - 44; }
         });
-        linea.append(h('button', { class: 'cuadro cuadro-mas', type: 'button', 'aria-label': 'Agregar cuadro', title: 'Agregar cuadro', onclick: () => opCuadro('nuevo') }, App.svg(ICO.mas)));
-        cuentaCuadros.textContent = anim.cuadros.length + ' / ' + limites.cuadrosMax;
-        pintarCuadro();
-      }
-      function refrescarMini(k) {
-        const b = linea.querySelectorAll('.cuadro canvas')[k];
-        if (b) miniatura(b, anim.cuadros[k], d);
-      }
-      function opCuadro(op) {
-        const cs = anim.cuadros;
-        if (op === 'borrar' && cs.length <= 1) return App.aviso('Debe quedar al menos un cuadro', true);
-        if ((op === 'nuevo' || op === 'vacio') && cs.length >= limites.cuadrosMax) return App.aviso('Máximo ' + limites.cuadrosMax + ' cuadros', true);
-        const vuelta = op === 'ida' ? cs.slice(1, -1).reverse().map(c => c.slice()) : null;
-        if (vuelta && cs.length + vuelta.length > limites.cuadrosMax) return App.aviso('Pasaría de ' + limites.cuadrosMax + ' cuadros', true);
-        recordar();
-        if (op === 'nuevo') { cs.splice(actual + 1, 0, cs.length ? cs[actual].slice() : Anim.vacio()); actual = Math.min(actual + 1, cs.length - 1); }
-        if (op === 'vacio') { cs.splice(actual + 1, 0, Anim.vacio()); actual++; }
-        if (op === 'borrar') { cs.splice(actual, 1); actual = Math.max(0, Math.min(actual, cs.length - 1)); }
-        if (op === 'invertir') { cs.reverse(); actual = cs.length - 1 - actual; }
-        if (vuelta) cs.push(...vuelta);
-        modoGen = false; reproduciendo = false; botonPlay(); pintarModo(); pintarLinea(); pintarBiblioteca(); guardar();
-      }
-
-      const listaBib = h('ul', { class: 'filas biblioteca' });
-      function pintarBiblioteca() {
-        activos.forEach(f => f());
-        listaBib.innerHTML = '';
-        biblioteca.forEach(a => {
-          const cv = h('canvas', { width: 132, height: 52 });
-          const b = h('button', { class: 'bib-item', type: 'button', 'aria-current': a === anim ? 'true' : 'false', onclick: () => abrir(a) }, cv,
-            h('span', { class: 'bib-texto' }, h('span', { class: 'nombre' }, a.nombre), h('span', { class: 'tenue mono' }, a.cuadros.length + ' · ' + a.retrasoMs + ' ms')));
-          animarEnHover(b, cv, d, () => ({ cuadros: a.cuadros, ms: Math.max(30, a.retrasoMs) }), () => representativo(a.cuadros));
-          listaBib.append(h('li', { class: a === anim ? 'activa' : '' }, b));
-        });
-      }
-      function abrir(a) {
-        anim = a; actual = 0; modoGen = false; reproduciendo = true; historial.length = 0;
-        gen = a.gen ? JSON.parse(JSON.stringify(a.gen)) : { efecto: 'arcoiris', params: {} };
-        nGen = Math.min(a.cuadros.length || 48, limites.cuadrosMax);
-        cuadrosGen.poner(nGen);
-        retraso.poner(a.retrasoMs); botonPlay(); pintarBiblioteca(); pintarLinea(); pintarGenerador(); pintarModo();
-      }
-      async function nueva() {
-        const nombre = await App.dialogo('Nueva animación', null, { campo: 'Mi animación', si: 'Crear' });
-        if (!nombre || !nombre.trim()) return;
-        const a = { id: nuevaId(), nombre: nombre.trim(), retrasoMs: 80, cuadros: Anim.generar(gen.efecto, gen.params, 32), gen: JSON.parse(JSON.stringify(gen)) };
-        biblioteca.unshift(a); abrir(a); guardar();
-      }
-      async function renombrar() {
-        const n = await App.dialogo('Renombrar', null, { campo: anim.nombre, si: 'Guardar' });
-        if (!n || !n.trim()) return;
-        anim.nombre = n.trim().slice(0, 60); pintarBiblioteca(); pintarModo(); guardar();
-      }
-      function duplicar() {
-        const a = JSON.parse(JSON.stringify(anim)); a.id = nuevaId(); a.nombre = anim.nombre + ' (copia)';
-        biblioteca.splice(biblioteca.indexOf(anim) + 1, 0, a); abrir(a); guardar();
-      }
-      async function borrar() {
-        if (!(await App.dialogo('¿Borrar «' + anim.nombre + '»?', 'Solo se borra de esta PC.', { si: 'Borrar', peligro: true }))) return;
-        biblioteca.splice(biblioteca.indexOf(anim), 1);
-        if (!biblioteca.length) biblioteca.push({ id: nuevaId(), nombre: 'Arcoíris', retrasoMs: 80, cuadros: Anim.generar('arcoiris', {}, 32), gen: { efecto: 'arcoiris', params: {} } });
-        abrir(biblioteca[0]); guardar();
-      }
-      function exportar() {
-        const blob = new Blob([JSON.stringify({ nombre: anim.nombre, retrasoMs: anim.retrasoMs, cuadros: anim.cuadros })], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = h('a', { href: url, download: (anim.nombre.replace(/[^\w\- ]+/g, '') || 'animacion') + '.yokeyz.json' });
-        document.body.append(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
       }
 
       const archivo = h('input', { type: 'file', accept: '.json,image/*,video/*', hidden: true });
-      const zona = h('button', { class: 'anim-importar', type: 'button', onclick: () => archivo.click() },
-        App.svg(ICO.importar), h('span', { class: 'anim-importar-t' }, 'Importar'), h('span', { class: 'tenue' }, 'GIF, video o imagen'));
+      const accion = (ico, nombre, sub, fn) => h('button', { class: 'an-tarjeta an-accion', type: 'button', onclick: fn }, h('span', { class: 'an-accion-ico' }, App.svg(ico)), h('span', { class: 'an-tarjeta-n' }, nombre), h('span', { class: 'an-accion-sub' }, sub));
+      const zona = accion(ICO.importar, 'Importar', 'GIF, video o imagen', () => archivo.click());
+      const nuevaB = accion(ICO.mas, 'Nueva vacía', 'Dibuja cuadro a cuadro', () => nueva());
+      const rejillaPropias = h('div', { class: 'an-rejilla' });
+      const cuentaPropias = h('span', { class: 'mono an-cuenta' });
+      function pintarPropias() {
+        for (let k = minis.length - 1; k >= 0; k--) if (rejillaPropias.contains(minis[k].cv)) minis.splice(k, 1);
+        rejillaPropias.innerHTML = '';
+        biblioteca.forEach(a => rejillaPropias.append(tarjeta(a.nombre, () => ({ cuadros: a.cuadros, ms: a.retrasoMs }), () => elegir({ tipo: 'propia', anim: a }), 'p:' + a.id)));
+        rejillaPropias.append(zona, nuevaB);
+        cuentaPropias.textContent = biblioteca.length;
+        marcarGaleria();
+      }
+      const rejillaEfectos = h('div', { class: 'an-rejilla' }, efectos.map(e => tarjeta(e.nombre, () => ({ cuadros: cuadrosEfecto(e.id, paramsDe(e.id)), ms: MS_EFECTO }), () => elegir({ tipo: 'efecto', id: e.id }), 'e:' + e.id)));
+      const galeria = h('nav', { class: 'an-galeria', 'aria-label': 'Animaciones' },
+        h('section', { class: 'an-grupo' }, h('div', { class: 'an-grupo-cabeza' }, h('h2', {}, 'Mis animaciones'), cuentaPropias), rejillaPropias),
+        h('section', { class: 'an-grupo' }, h('div', { class: 'an-grupo-cabeza' }, h('h2', {}, 'Efectos'), h('span', { class: 'mono an-cuenta' }, efectos.length)), rejillaEfectos),
+        archivo);
+
+      function elegir(nuevo) {
+        sel = nuevo;
+        actual = 0; ultimo = performance.now(); reproduciendo = true; historial.length = 0;
+        elegirTecla = false; tk.classList.remove('eligiendo');
+        if (esEfecto() && editando) cerrarEditor();
+        guardarLocal('yk-anim-sel', claveSel());
+        marcarGaleria(); pintarCabeza(); pintarAjustes(); botonPlay();
+        if (editando) pintarLinea(); else pintarCuadro();
+        actualizarTeclado();
+      }
+
+      function nueva() {
+        const a = { id: nuevaId(), nombre: 'Animación nueva', retrasoMs: 100, cuadros: [Anim.vacio()] };
+        biblioteca.unshift(a); guardar(); pintarPropias();
+        elegir({ tipo: 'propia', anim: a }); abrirEditor();
+      }
+
       async function importar(f) {
         if (!f) return;
         zona.classList.add('cargando'); zona.disabled = true;
@@ -417,147 +355,258 @@
           else r = await decodificarImagen(f);
           const a = Anim.ajustarALimites({ nombre, retrasoMs: r.retrasoMs, cuadros: r.cuadros }, limites);
           a.id = nuevaId();
-          biblioteca.unshift(a); abrir(a); guardar();
+          biblioteca.unshift(a); guardar(); pintarPropias(); elegir({ tipo: 'propia', anim: a });
           App.aviso('Importado: ' + a.cuadros.length + (a.cuadros.length === 1 ? ' cuadro' : ' cuadros'));
         } catch (e) { App.aviso(e.message || 'No se pudo importar', true); }
         finally { zona.classList.remove('cargando'); zona.disabled = false; }
       }
       archivo.addEventListener('change', () => { const f = archivo.files[0]; archivo.value = ''; importar(f); });
-      zona.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); zona.classList.add('encima'); } });
-      zona.addEventListener('dragleave', () => zona.classList.remove('encima'));
-      zona.addEventListener('drop', e => { e.preventDefault(); zona.classList.remove('encima'); importar(e.dataTransfer.files[0]); });
+      galeria.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); zona.classList.add('encima'); } });
+      galeria.addEventListener('dragleave', e => { if (!galeria.contains(e.relatedTarget)) zona.classList.remove('encima'); });
+      galeria.addEventListener('drop', e => { if (!e.dataTransfer.files.length) return; e.preventDefault(); zona.classList.remove('encima'); importar(e.dataTransfer.files[0]); });
 
-      const retraso = App.rango('Tiempo por cuadro', { min: Math.max(10, limites.retrasoMinMs), max: Math.min(1000, limites.retrasoMaxMs), paso: 10, valor: anim.retrasoMs, formato: x => x + ' ms', alMover: x => { anim.retrasoMs = x; gen.retraso = x; }, alCambiar: () => { pintarBiblioteca(); guardar(); } });
-      const velPrev = App.segmentado(['½×', '1×', '2×'], 1, i => { velocidad = [0.5, 1, 2][i]; }, true);
+      const titulo = h('h2', { class: 'an-titulo' });
+      const meta = h('span', { class: 'mono an-meta' });
+      const chipPuesto = h('span', { class: 'chip chip-vivo an-chip' }, h('span', { class: 'punto si' }), 'En tu teclado');
+      const textoEditar = h('span', {}, 'Editar cuadros');
+      const botonEditar = h('button', { class: 'boton chico an-sec', type: 'button', 'aria-pressed': 'false', onclick: () => editar() }, App.svg(ICO.editar), textoEditar);
+      const botonFijar = h('button', { class: 'boton chico an-sec', type: 'button', onclick: () => fijar() }, App.svg(ICO.fijar), h('span', {}, 'Fijar cuadro como imagen'));
+      function pintarCabeza() {
+        titulo.textContent = nombreSel();
+        const n = cuadrosSel().length;
+        meta.textContent = esEfecto() ? 'Efecto' : n + (n === 1 ? ' cuadro' : ' cuadros');
+        textoEditar.textContent = editando ? 'Cerrar editor' : 'Editar cuadros';
+        botonEditar.setAttribute('aria-pressed', editando ? 'true' : 'false');
+        botonEditar.title = esEfecto() ? 'Crea una copia editable en Mis animaciones' : '';
+      }
 
-      const selColor = App.selectorColor(color, c => { color = c; if (herramienta === 2) { herramienta = 0; herr.elegir(0); } }, { muestras: App.MUESTRAS.slice(1, 7) });
+      const textoPoner = h('span', {}, 'Poner en mi teclado');
+      const botonPoner = h('button', { class: 'boton primario an-poner', type: 'button', onclick: () => alternarPoner() }, App.svg(ICO.teclado), textoPoner);
+      function pintarPoner() {
+        textoPoner.textContent = puesto ? 'Quitar de mi teclado' : 'Poner en mi teclado';
+        botonPoner.classList.toggle('primario', !puesto);
+        botonPoner.classList.toggle('puesto', puesto);
+        chipPuesto.classList.toggle('si', puesto);
+      }
+      async function alternarPoner() {
+        if (puesto) return quitar();
+        botonPoner.disabled = true;
+        try { await enviar(); puesto = true; } catch (e) { }
+        finally { botonPoner.disabled = false; pintarPoner(); }
+      }
+      const canalSel = App.segmentado(['Barras', 'Un color'], canal === 'color' ? 1 : 0, i => {
+        canal = i ? 'color' : 'barras'; guardarLocal('yk-anim-canal', canal);
+        if (puesto) { clearTimeout(enviarT); enviar().catch(() => { }); }
+      }, true);
+      canalSel.classList.add('an-canal');
+      canalSel.setAttribute('aria-label', 'Cómo lo muestra tu teclado');
+
+      function dialogoFijar() {
+        return new Promise(res => {
+          const cuadro = (cuadrosSel()[actual] || Anim.vacio()).slice();
+          const cv = h('canvas', { class: 'an-fijar-mini', width: 744, height: 260 });
+          miniatura(cv, cuadro, d);
+          const dlg = h('dialog', { class: 'dialogo an-fijar' },
+            h('h3', {}, 'Fijar cuadro como imagen'),
+            h('p', {}, 'Se guarda en tu teclado y se queda aunque cierres Yokeyz.'),
+            cv,
+            h('div', { class: 'an-fijar-num' }, [1, 2, 3, 4, 5].map(n => h('button', { class: 'boton', type: 'button', 'aria-label': 'Imagen ' + n, onclick: () => cerrar(n - 1) }, String(n)))),
+            h('div', { class: 'pie' }, h('button', { class: 'boton', type: 'button', onclick: () => cerrar(-1) }, 'Cancelar')));
+          function cerrar(capa) { dlg.close(); dlg.remove(); res(capa >= 0 ? { capa, cuadro } : null); }
+          dlg.addEventListener('cancel', e => { e.preventDefault(); cerrar(-1); });
+          document.body.append(dlg);
+          dlg.showModal();
+          dlg.querySelector('.an-fijar-num .boton').focus();
+        });
+      }
+      async function fijar() {
+        const r = await dialogoFijar();
+        if (!r) return;
+        await quitar();
+        try {
+          await App.llamar('pintar.poner', { capa: r.capa, colores: Anim.normalizarCuadro(r.cuadro) }, { guardar: true });
+          App.aviso('Cuadro fijado en la imagen ' + (r.capa + 1));
+        } catch (e) { }
+      }
+
+      const ajustes = h('div', { class: 'an-ajustes' });
+      function pintarAjustes() {
+        ajustes.innerHTML = '';
+        if (!esEfecto()) {
+          const a = sel.anim;
+          ajustes.append(App.rango('Tiempo por cuadro', {
+            min: Math.max(10, limites.retrasoMinMs), max: Math.min(1000, limites.retrasoMaxMs), paso: 10, valor: a.retrasoMs, formato: x => x + ' ms',
+            alMover: x => { a.retrasoMs = x; actualizarTeclado(); }, alCambiar: () => guardar()
+          }));
+          return;
+        }
+        const e = efectos.find(x => x.id === sel.id);
+        const p = Anim.parametros(e.id, paramsDe(e.id));
+        const orden = ['color', 'colores', 'texto', 'tecla', 'opcion', 'numero', 'bool'];
+        e.params.slice().sort((x, y) => orden.indexOf(x.tipo) - orden.indexOf(y.tipo)).forEach(par => ajustes.append(campoParam(par, p[par.id], val => {
+          if (val === 'elegir' && par.tipo === 'tecla') { elegirTecla = true; tk.classList.add('eligiendo'); App.aviso('Toca una tecla del teclado'); return; }
+          paramsDe(e.id)[par.id] = val;
+          guardarLocal('yk-anim-efectos', ajustesEf);
+          pintarCuadro(); actualizarTeclado();
+        })));
+      }
+
+      const recordar = () => { historial.push({ anim: sel.anim, cuadros: sel.anim.cuadros.map(c => c.slice()), actual }); if (historial.length > 40) historial.shift(); };
+      function deshacer() {
+        const e = historial.pop();
+        if (!e || esEfecto()) return;
+        if (e.anim !== sel.anim) { historial.length = 0; return; }
+        sel.anim.cuadros = e.cuadros; actual = Math.min(e.actual, e.cuadros.length - 1);
+        pintarLinea(); guardar(); actualizarTeclado();
+      }
+
+      const contador = h('span', { class: 'mono an-contador' });
+      const play = h('button', { class: 'anim-ico an-play', type: 'button', onclick: () => { reproduciendo = !reproduciendo; botonPlay(); pintarCuadro(); } });
+      function botonPlay() {
+        play.innerHTML = '';
+        play.append(App.svg(reproduciendo ? ICO.pausa : ICO.play));
+        play.setAttribute('aria-label', reproduciendo ? 'Pausa' : 'Reproducir');
+        play.title = reproduciendo ? 'Pausa (espacio)' : 'Reproducir (espacio)';
+      }
+      botonPlay();
+
+      const linea = h('div', { class: 'linea-tiempo', role: 'list' });
+      let arrastre = -1;
+      function mover(de, a) {
+        const cs = sel.anim.cuadros;
+        if (a < 0 || a >= cs.length || de === a) return;
+        recordar();
+        const [m] = cs.splice(de, 1);
+        cs.splice(a, 0, m);
+        actual = a; pintarLinea(); guardar(); actualizarTeclado();
+        const b = linea.querySelectorAll('.cuadro')[a];
+        if (b) b.focus();
+      }
+      function pintarLinea() {
+        linea.innerHTML = '';
+        if (esEfecto()) return;
+        sel.anim.cuadros.forEach((c, k) => {
+          const cv = h('canvas', { width: 156, height: 62 });
+          miniatura(cv, c, d);
+          const b = h('button', { class: 'cuadro', type: 'button', draggable: 'true', role: 'listitem', 'aria-label': 'Cuadro ' + (k + 1), title: 'Cuadro ' + (k + 1) + ' · Alt+flechas para mover' }, cv, h('span', { class: 'mono' }, String(k + 1).padStart(2, '0')));
+          b.addEventListener('click', () => { reproduciendo = false; botonPlay(); actual = k; pintarCuadro(); });
+          b.addEventListener('keydown', e => {
+            if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); mover(k, k + (e.key === 'ArrowLeft' ? -1 : 1)); }
+            else if (e.key === 'Delete') { e.preventDefault(); actual = k; opCuadro('borrar'); }
+          });
+          b.addEventListener('dragstart', e => { arrastre = k; b.classList.add('arrastra'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(k)); });
+          b.addEventListener('dragend', () => { b.classList.remove('arrastra'); linea.querySelectorAll('.destino').forEach(x => x.classList.remove('destino')); });
+          b.addEventListener('dragover', e => { if (arrastre < 0) return; e.preventDefault(); b.classList.toggle('destino', arrastre !== k); });
+          b.addEventListener('dragleave', () => b.classList.remove('destino'));
+          b.addEventListener('drop', e => { e.preventDefault(); b.classList.remove('destino'); const de = arrastre; arrastre = -1; if (de >= 0 && de !== k) mover(de, k); });
+          linea.append(b);
+        });
+        linea.append(h('button', { class: 'cuadro cuadro-mas', type: 'button', 'aria-label': 'Agregar cuadro', title: 'Agregar cuadro', onclick: () => opCuadro('nuevo') }, App.svg(ICO.mas)));
+        pintarCabeza();
+        pintarCuadro();
+      }
+      function refrescarMini(k) {
+        const b = linea.querySelectorAll('.cuadro canvas')[k];
+        if (b) miniatura(b, sel.anim.cuadros[k], d);
+      }
+      function opCuadro(op) {
+        const cs = sel.anim.cuadros;
+        if (op === 'borrar' && cs.length <= 1) return App.aviso('Debe quedar al menos un cuadro', true);
+        if ((op === 'nuevo' || op === 'vacio') && cs.length >= limites.cuadrosMax) return App.aviso('Máximo ' + limites.cuadrosMax + ' cuadros', true);
+        const vuelta = op === 'ida' ? cs.slice(1, -1).reverse().map(c => c.slice()) : null;
+        if (vuelta && cs.length + vuelta.length > limites.cuadrosMax) return App.aviso('Pasaría de ' + limites.cuadrosMax + ' cuadros', true);
+        recordar();
+        if (op === 'nuevo') { cs.splice(actual + 1, 0, cs[actual].slice()); actual++; }
+        if (op === 'vacio') { cs.splice(actual + 1, 0, Anim.vacio()); actual++; }
+        if (op === 'borrar') { cs.splice(actual, 1); actual = Math.max(0, Math.min(actual, cs.length - 1)); }
+        if (op === 'invertir') { cs.reverse(); actual = cs.length - 1 - actual; }
+        if (vuelta) cs.push(...vuelta);
+        reproduciendo = false; botonPlay(); pintarLinea(); guardar(); actualizarTeclado();
+      }
+
+      async function renombrar() {
+        const n = await App.dialogo('Renombrar', null, { campo: sel.anim.nombre, si: 'Guardar' });
+        if (!n || !n.trim()) return;
+        sel.anim.nombre = n.trim().slice(0, 60); pintarPropias(); pintarCabeza(); guardar();
+      }
+      function duplicar() {
+        const a = copiar(sel.anim); a.id = nuevaId(); a.nombre = sel.anim.nombre + ' (copia)';
+        biblioteca.splice(biblioteca.indexOf(sel.anim) + 1, 0, a); guardar(); pintarPropias(); elegir({ tipo: 'propia', anim: a });
+      }
+      async function borrar() {
+        const a = sel.anim;
+        if (!(await App.dialogo('¿Borrar «' + a.nombre + '»?', 'Solo se borra de esta PC.', { si: 'Borrar', peligro: true }))) return;
+        biblioteca.splice(biblioteca.indexOf(a), 1); guardar(); cerrarEditor(); pintarPropias();
+        elegir(biblioteca.length ? { tipo: 'propia', anim: biblioteca[0] } : { tipo: 'efecto', id: 'arcoiris' });
+      }
+      function exportar() {
+        const a = sel.anim;
+        const blob = new Blob([JSON.stringify({ nombre: a.nombre, retrasoMs: a.retrasoMs, cuadros: a.cuadros })], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const enlace = h('a', { href: url, download: (a.nombre.replace(/[^\w\- ]+/g, '') || 'animacion') + '.yokeyz.json' });
+        document.body.append(enlace); enlace.click(); enlace.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }
+
+      const selColor = App.selectorColor(color, c => { color = c; if (herramienta === 2) { herramienta = 0; herr.elegir(0); } }, { muestras: App.MUESTRAS.slice(0, 7) });
       const herr = App.segmentado(['Pincel', 'Cubeta', 'Borrar'], 0, i => { herramienta = i; }, true);
       const ceb = boIco('cebolla', 'Ver cuadro anterior', () => { cebolla = !cebolla; ceb.setAttribute('aria-pressed', cebolla); pintarCuadro(); }, 'alternar');
       ceb.setAttribute('aria-pressed', 'false');
-      const barraPintar = h('div', { class: 'anim-pintar' }, selColor, h('span', { class: 'anim-sep' }), herr, h('span', { class: 'anim-pintar-fin' }, ceb, boIco('deshacer', 'Deshacer (Ctrl+Z)', deshacer)));
+      const editor = h('div', { class: 'bloque an-editor', hidden: true },
+        h('div', { class: 'an-editor-cabeza' },
+          play, contador,
+          h('span', { class: 'anim-sep' }),
+          boIco('duplicar', 'Duplicar cuadro', () => opCuadro('nuevo')), boIco('vacio', 'Cuadro vacío', () => opCuadro('vacio')), boIco('ida', 'Ida y vuelta', () => opCuadro('ida')), boIco('invertir', 'Invertir orden', () => opCuadro('invertir')), boIco('borrar', 'Borrar cuadro', () => opCuadro('borrar'), 'peligro'),
+          h('span', { class: 'anim-hueco' }),
+          boIco('renombrar', 'Renombrar animación', () => renombrar()), boIco('duplicar', 'Duplicar animación', duplicar), boIco('exportar', 'Exportar', exportar), boIco('borrar', 'Borrar animación', () => borrar(), 'peligro')),
+        h('div', { class: 'anim-pintar' }, selColor, h('span', { class: 'anim-sep' }), herr, h('span', { class: 'anim-pintar-fin' }, ceb, boIco('deshacer', 'Deshacer (Ctrl+Z)', deshacer))),
+        linea);
 
-      const efectos = Anim.listaEfectos();
-      const cacheGen = new Map();
-      const cuadrosDe = (id, params) => { const k = id + JSON.stringify(params || {}); if (!cacheGen.has(k)) { if (cacheGen.size > 40) cacheGen.clear(); cacheGen.set(k, Anim.generar(id, params || {}, 36)); } return cacheGen.get(k); };
-      const selEfecto = h('div', { class: 'efectos', role: 'listbox', 'aria-label': 'Efectos' });
-      const formGen = h('div', { class: 'form-gen' });
-      const cuadrosGen = App.rango('Cuadros', { min: 2, max: limites.cuadrosMax, valor: nGen, alMover: x => { nGen = x; recalcular(); } });
-      let recalcT = 0;
-      function recalcular() {
-        clearTimeout(recalcT);
-        recalcT = setTimeout(() => {
-          previaGen = Anim.generar(gen.efecto, gen.params, nGen);
-          if (!modoGen) { modoGen = true; pintarModo(); }
-          reproduciendo = true; botonPlay(); actual = 0; pintarCuadro();
-          const sel = selEfecto.querySelector('[aria-selected="true"] canvas');
-          if (sel) miniatura(sel, Anim.cuadro(gen.efecto, gen.params, 0.35), d);
-        }, 60);
+      function abrirEditor() {
+        if (esEfecto()) return;
+        editando = true; editor.hidden = false; tk.classList.add('editando');
+        pintarLinea(); pintarCabeza();
       }
-      function pintarGenerador() {
-        selEfecto.innerHTML = '';
-        efectos.forEach(e => {
-          const cv = h('canvas', { width: 216, height: 84 });
-          const elegido = e.id === gen.efecto;
-          const b = h('button', { class: 'efecto', type: 'button', role: 'option', 'aria-selected': elegido ? 'true' : 'false', onclick: () => { if (gen.efecto === e.id) return; gen = { efecto: e.id, params: {}, retraso: gen.retraso }; pintarGenerador(); recalcular(); } }, cv, h('span', {}, e.nombre));
-          const params = () => (e.id === gen.efecto ? gen.params : {});
-          animarEnHover(b, cv, d, () => ({ cuadros: cuadrosDe(e.id, params()), ms: 55 }), () => Anim.cuadro(e.id, params(), 0.35));
-          selEfecto.append(b);
-        });
-        formGen.innerHTML = '';
-        const e = efectos.find(x => x.id === gen.efecto) || efectos[0];
-        const p = Anim.parametros(e.id, gen.params);
-        let colores = null;
-        e.params.forEach(par => {
-          const campo = campoParam(par, p[par.id], val => {
-            if (val === 'elegir' && par.tipo === 'tecla') { elegirTecla = true; tk.classList.add('eligiendo'); App.aviso('Toca una tecla del teclado'); return; }
-            gen.params[par.id] = val; recalcular();
-          });
-          if (campo.esColor) { if (!colores) { colores = h('div', { class: 'gen-colores' }); formGen.append(colores); } colores.append(campo); }
-          else formGen.append(campo);
-        });
+      function cerrarEditor() {
+        editando = false; editor.hidden = true; tk.classList.remove('editando');
+        cebolla = false; ceb.setAttribute('aria-pressed', 'false');
+        reproduciendo = true; botonPlay(); pintarCabeza(); pintarCuadro();
       }
-      function aplicar(alFinal) {
-        const nuevos = Anim.generar(gen.efecto, gen.params, nGen);
-        if (alFinal && anim.cuadros.length + nuevos.length > limites.cuadrosMax) return App.aviso('Pasaría de ' + limites.cuadrosMax + ' cuadros', true);
-        recordar();
-        if (alFinal) anim.cuadros.push(...nuevos);
-        else anim.cuadros = nuevos;
-        anim.gen = JSON.parse(JSON.stringify(gen));
-        modoGen = false; actual = 0; reproduciendo = true; botonPlay(); pintarModo(); pintarLinea(); pintarBiblioteca(); guardar();
-        App.aviso(alFinal ? nuevos.length + ' cuadros agregados' : 'Efecto aplicado a «' + anim.nombre + '»');
+      function editar() {
+        if (!esEfecto()) return editando ? cerrarEditor() : abrirEditor();
+        const e = efectos.find(x => x.id === sel.id);
+        const a = { id: nuevaId(), nombre: e.nombre, retrasoMs: MS_EFECTO, cuadros: cuadrosSel().map(c => c.slice()), gen: { efecto: e.id, params: copiar(paramsDe(e.id)) } };
+        biblioteca.unshift(a); guardar(); pintarPropias();
+        elegir({ tipo: 'propia', anim: a }); abrirEditor();
+        App.aviso('Copia editable en Mis animaciones');
       }
-      const panelGen = h('div', { class: 'bloque gen-panel' },
-        h('div', { class: 'bloque-cabeza gen-cabeza' }, h('div', {}, h('h2', {}, 'Generador')), h('span', { class: 'mono tenue' }, efectos.length + ' efectos')),
-        selEfecto,
-        h('div', { class: 'gen-cuerpo' }, formGen, cuadrosGen),
-        h('div', { class: 'gen-pie' }, App.boton('Usar este efecto', () => aplicar(false), 'primario'), App.boton('Agregar al final', () => aplicar(true))));
-
-      const etiquetaModo = h('span', { class: 'chip chip-vivo anim-modo' }, h('span', { class: 'punto si' }), h('span', { class: 'anim-modo-t' }));
-      const salirGen = App.boton('Volver a mis cuadros', () => { modoGen = false; actual = 0; pintarModo(); pintarCuadro(); }, 'chico');
-      function pintarModo() {
-        etiquetaModo.lastChild.textContent = modoGen ? 'Vista previa' : anim.nombre;
-        etiquetaModo.classList.toggle('previa', modoGen);
-        salirGen.style.display = modoGen ? '' : 'none';
-        linea.classList.toggle('apagada', modoGen);
-      }
-
-      const canalSel = h('select', { class: 'campo', 'aria-label': 'Cómo se ve en el teclado' }, [['auto', 'Automático'], ['barras', 'Barras'], ['color', 'Todo un color']].map(([v, n]) => h('option', { value: v }, n)));
-      const textoVivo = h('span', {}, 'Reproducir en el teclado');
-      const vivo = h('button', { class: 'boton primario anim-subir', type: 'button' }, App.svg(ICO.subir), textoVivo);
-      const ponerVivo = x => { enVivo = x; pintarCuadro(); vivo.classList.toggle('subiendo', x); textoVivo.textContent = x ? 'Detener en el teclado' : 'Reproducir en el teclado'; };
-      vivo.addEventListener('click', async () => {
-        if (enVivo) { await App.llamar('vivo.animacion', { activo: false }).catch(() => { }); ponerVivo(false); return; }
-        const a = Anim.ajustarALimites(anim, limites);
-        try {
-          const r = await App.llamar('vivo.animacion', { activo: true, cuadros: a.cuadros, retrasoMs: a.retrasoMs, canal: canalSel.value });
-          canalVivo = r && r.canal === 'color' ? 'color' : 'barras';
-          ponerVivo(true);
-          pintarCuadro();
-          App.aviso(canalVivo === 'color' ? 'En vivo: todo el teclado sigue el color de la animación' : 'En vivo: 8 barras arcoíris siguen la animación');
-        } catch (e) { }
-      });
-      limpiar.push(() => { if (enVivo) App.llamar('vivo.animacion', { activo: false }).catch(() => { }); });
-      const capaFija = h('select', { class: 'campo', 'aria-label': 'Imagen donde guardar' }, [1, 2, 3, 4, 5].map(n => h('option', { value: n - 1 }, 'Imagen ' + n)));
-      const fijar = App.boton('Fijar cuadro', async () => {
-        const capa = Number(capaFija.value);
-        if (!(await App.dialogo('¿Fijar este cuadro como imagen ' + (capa + 1) + '?', 'Reemplaza esa imagen del teclado por el cuadro que ves. Queda guardada aunque cierres Yokeyz.', { si: 'Fijar' }))) return;
-        if (enVivo) { await App.llamar('vivo.animacion', { activo: false }).catch(() => { }); ponerVivo(false); }
-        await App.llamar('pintar.poner', { capa, colores: Anim.normalizarCuadro(anim.cuadros[actual] || Anim.vacio()) }, { guardar: true });
-        App.aviso('Cuadro fijado en la imagen ' + (capa + 1));
-      }, 'chico');
-      canalSel.addEventListener('change', async () => { if (enVivo) { vivo.click(); setTimeout(() => vivo.click(), 300); } });
-      acciones.append(capaFija, fijar, canalSel, vivo);
 
       const teclas = e => {
-        if (e.target.closest('input, textarea, select, [contenteditable], dialog')) return;
+        if (!editando || e.target.closest('input, textarea, select, [contenteditable], dialog')) return;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); deshacer(); }
-        else if (e.key === ' ' && !e.target.closest('button, [role="button"]')) { e.preventDefault(); reproduciendo = !reproduciendo; botonPlay(); }
+        else if (e.key === ' ' && !e.target.closest('button, [role="button"]')) { e.preventDefault(); reproduciendo = !reproduciendo; botonPlay(); pintarCuadro(); }
       };
       document.addEventListener('keydown', teclas);
       limpiar.push(() => document.removeEventListener('keydown', teclas));
 
-      v.append(
-        h('div', { class: 'anim-rejilla anim' },
-          h('div', { class: 'anim-izq' },
-            h('div', { class: 'bloque bib-bloque' },
-              h('div', { class: 'bloque-cabeza' }, h('div', {}, h('h2', {}, 'Biblioteca')), h('div', { class: 'acciones' }, boIco('mas', 'Nueva animación', nueva, 'contorno'))),
-              listaBib,
-              h('div', { class: 'bib-acciones' }, boIco('duplicar', 'Duplicar', duplicar), boIco('renombrar', 'Renombrar', renombrar), boIco('exportar', 'Exportar', exportar), boIco('borrar', 'Borrar', borrar, 'peligro')),
-              zona, archivo)),
-          h('div', { class: 'anim-centro' },
-            h('div', { class: 'heroe' },
-              h('div', { class: 'heroe-cabeza' }, etiquetaModo, salirGen, h('span', { class: 'anim-hueco' }), contador, play),
-              tk, barraPintar,
-              h('div', { class: 'anim-controles' }, h('div', { class: 'anim-retraso' }, retraso), velPrev)),
-            h('div', { class: 'bloque linea-bloque' },
-              h('div', { class: 'bloque-cabeza' }, h('div', { class: 'linea-titulo' }, h('h2', {}, 'Cuadros'), cuentaCuadros), h('div', { class: 'acciones' },
-                boIco('duplicar', 'Duplicar cuadro', () => opCuadro('nuevo')), boIco('vacio', 'Cuadro vacío', () => opCuadro('vacio')), boIco('ida', 'Ida y vuelta', () => opCuadro('ida')), boIco('invertir', 'Invertir orden', () => opCuadro('invertir')), boIco('borrar', 'Borrar cuadro', () => opCuadro('borrar'), 'peligro'))),
-              linea)),
-          h('div', { class: 'anim-der' }, panelGen)));
+      v.append(h('div', { class: 'an' },
+        galeria,
+        h('div', { class: 'an-centro' },
+          h('div', { class: 'heroe an-heroe' },
+            h('div', { class: 'an-cabeza' }, h('div', { class: 'an-nombre' }, titulo, meta, chipPuesto), h('div', { class: 'an-secundarias' }, botonEditar, botonFijar)),
+            tk,
+            h('div', { class: 'an-pie' }, botonPoner, canalSel, h('p', { class: 'an-nota' }, 'Tu teclado lo muestra como barras de colores o todo de un color, solo con Yokeyz abierto.'))),
+          editor,
+          ajustes)));
 
-      pintarBiblioteca(); pintarLinea(); pintarGenerador(); pintarModo();
-      limpiar.push(() => { activos.forEach(f => f()); clearTimeout(guardarT); clearTimeout(recalcT); vista.destruir(); App.llamar('datos.guardar', { nombre: 'animaciones', valor: biblioteca }, { silencio: true }).catch(() => { }); });
+      pintarPropias(); pintarCabeza(); pintarAjustes(); pintarPoner(); pintarCuadro();
+      limpiar.push(() => {
+        clearTimeout(guardarT); clearTimeout(enviarT);
+        if (puesto) { puesto = false; App.llamar('vivo.animacion', { activo: false }).catch(() => { }); }
+        vista.destruir();
+        App.llamar('datos.guardar', { nombre: 'animaciones', valor: biblioteca }, { silencio: true }).catch(() => { });
+      });
     },
-    desmontar() { limpiar.forEach(f => f()); limpiar = []; }
+    desmontar() { limpiar.forEach(f => { try { f(); } catch (e) { console.error(e); } }); limpiar = []; }
   };
 })();

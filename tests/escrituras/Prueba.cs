@@ -202,6 +202,31 @@ static class Prueba
         }
     }
 
+    static void Sostener(double[] alt, int segundos)
+    {
+        var pkt = new byte[24];
+        pkt[0] = 0x0D;
+        EnVivo.Bandas(alt).CopyTo(pkt, 8);
+        var fin = DateTime.Now.AddSeconds(segundos);
+        while (DateTime.Now < fin) { t.Enviar(pkt, Suma.Bit7); Thread.Sleep(20); }
+    }
+
+    static void Prueba13()
+    {
+        var o87 = P(0x87)[..8];
+        try
+        {
+            Luces.Escribir(t, 0x07, 22, 0, 4, 0, 255, 255, 255);
+            Sostener(new double[] { 1, 0, 1, 0, 1, 0, 1, 0 }, 90);
+            Sostener(new double[] { 1.0 / 8, 2.0 / 8, 3.0 / 8, 4.0 / 8, 5.0 / 8, 6.0 / 8, 7.0 / 8, 1 }, 90);
+        }
+        finally
+        {
+            Luces.Escribir(t, 0x07, o87[1], o87[2], o87[3], o87[4], o87[5], o87[6], o87[7]);
+            L("13 restaurado " + H(P(0x87)[..8]));
+        }
+    }
+
     static void Prueba11()
     {
         Luces.Escribir(t, 0x07, 16, 0, 4, 8, 255, 0, 0);
@@ -353,6 +378,7 @@ static class Prueba
         t = Teclado.Abrir() ?? throw new InvalidOperationException("sin teclado");
         Modulos.Registrar(m, () => t);
         var pruebas = args.Length > 0 ? args[0].Split(',').Select(int.Parse).ToList() : new List<int> { 1, 2, 3, 4, 6, 5, 7, 8 };
+        if (pruebas.Count == 1 && pruebas[0] == 13) { Prueba13(); Console.WriteLine(string.Join("\n", log)); return 0; }
         if (pruebas.Count == 1 && pruebas[0] == 12) { Prueba12(); Console.WriteLine(string.Join("\n", log)); return 0; }
         if (pruebas.Count == 1 && pruebas[0] == 11) { Prueba11(); Console.WriteLine(string.Join("\n", log)); return 0; }
         var refArchivo = Path.Combine(salida, "foto-referencia.json");
