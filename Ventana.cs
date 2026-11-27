@@ -4,11 +4,11 @@ using System.Text.Json.Nodes;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-namespace YokisKeys;
+namespace Yokeyz;
 
 sealed class Ventana : Form
 {
-    public static readonly string Carpeta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YokisKeys");
+    public static readonly string Carpeta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Yokeyz");
     readonly WebView2 web = new() { Dock = DockStyle.Fill };
     readonly Dictionary<string, Func<JsonNode?, object?>> metodos = new();
     readonly System.Windows.Forms.Timer reloj = new() { Interval = 2000 };
@@ -24,7 +24,7 @@ sealed class Ventana : Form
     {
         this.args = args;
         dev = args.Contains("--dev");
-        Text = "YokisKeys";
+        Text = "Yokeyz";
         try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch { }
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(96, 96);
@@ -108,11 +108,11 @@ sealed class Ventana : Form
         c.Settings.IsZoomControlEnabled = false;
         c.Settings.AreBrowserAcceleratorKeysEnabled = dev;
         c.Settings.IsPinchZoomEnabled = false;
-        c.SetVirtualHostNameToFolderMapping("yokiskeys.local", Path.Combine(AppContext.BaseDirectory, "ui"), CoreWebView2HostResourceAccessKind.Allow);
+        c.SetVirtualHostNameToFolderMapping("yokeyz.local", Path.Combine(AppContext.BaseDirectory, "ui"), CoreWebView2HostResourceAccessKind.Allow);
         c.WebMessageReceived += (_, e) => Recibir(e.WebMessageAsJson);
         c.NewWindowRequested += (_, e) => e.Handled = true;
         c.NavigationCompleted += (_, _) => { listo = true; conectadoAvisado = false; Vigilar(); };
-        c.Navigate("https://yokiskeys.local/index.html");
+        c.Navigate("https://yokeyz.local/index.html");
         reloj.Start();
     }
 

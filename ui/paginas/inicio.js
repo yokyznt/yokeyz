@@ -1,0 +1,46 @@
+(function () {
+  const { h } = App;
+  let parar = null;
+
+  Paginas.inicio = {
+    titulo: 'Inicio',
+    ayuda: 'Tu Attack Shark R85HE, todo en un lugar.',
+    async montar(v) {
+      const d = App.modelo();
+      const [e, aj, l] = await Promise.all([App.llamar('estado'), App.llamar('ajustes.leer').catch(() => null), App.llamar('luces.leer').catch(() => null)]);
+      const tk = h('div', { class: 'heroe-tk' });
+      const vista = crearTeclado(tk, { datos: d });
+      if (l && l.modo === 13) {
+        const img = (await App.llamar('pintar.leer', { capa: l.capa || 0 })).colores;
+        vista.pintar(img);
+      } else {
+        const [ef, p] = App.efectoDe(l ? l.modo : 16, l || { color: '#ffffff', arcoiris: true, velocidad: 2 });
+        parar = App.animar(f => vista.pintar(Anim.cuadro(ef, p, f)), 5000);
+      }
+      const perfiles = App.segmentado(['Perfil 1', 'Perfil 2', 'Perfil 3', 'Perfil 4'], e.perfil || 0, async i => {
+        await App.llamar('perfil.poner', { n: i }, { guardar: true });
+        App.aviso('Perfil ' + (i + 1) + ' activo');
+      });
+      const acc = (id, titulo, texto) => h('button', { class: 'acceso', type: 'button', onclick: () => App.ir(id) },
+        h('span', { class: 'fila' }, App.svg(document.querySelector('#nav [data-id="' + id + '"] svg').innerHTML), h('span', { class: 'flecha' }, '→')),
+        h('span', {}, h('b', { class: 'acceso-t' }, titulo), h('span', { class: 'acceso-p' }, texto)));
+      v.append(
+        h('div', { class: 'heroe heroe-inicio' },
+          h('div', { class: 'heroe-cabeza' }, h('span', { class: 'chip' }, h('span', { class: 'punto ' + (e.conectado ? 'si' : 'no') }), e.conectado ? (yk.real ? 'Conectado por USB' : 'Modo demostración') : 'Conecta el teclado'), h('span', { class: 'etiqueta' }, e.modelo)),
+          tk),
+        h('div', { class: 'datos' },
+          h('div', {}, h('span', { class: 'etiqueta' }, 'Firmware'), h('b', { class: 'mono' }, e.version || '—')),
+          h('div', {}, h('span', { class: 'etiqueta' }, 'Polling'), h('b', { class: 'mono' }, aj ? aj.polling + ' Hz' : '—')),
+          h('div', {}, h('span', { class: 'etiqueta' }, 'Teclas'), h('b', { class: 'mono' }, d.teclas.length + ' magnéticas'))),
+        h('div', { style: { height: '14px' } }),
+        App.bloque('Perfil activo', 'Cada perfil guarda sus teclas y su magnético.', null, perfiles),
+        h('div', { style: { height: '14px' } }),
+        h('div', { class: 'accesos' },
+          acc('animaciones', 'Animaciones', 'Crea y sube las tuyas'),
+          acc('pintar', 'Pintar', 'Un color por tecla'),
+          acc('teclas', 'Teclas', 'Reasigna y graba macros'),
+          acc('magnetico', 'Magnético', 'Actuación y Rapid Trigger')));
+    },
+    desmontar() { if (parar) parar(); parar = null; }
+  };
+})();

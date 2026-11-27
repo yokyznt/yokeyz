@@ -1,0 +1,268 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
+using NAudio.Wave;
+
+namespace Yokeyz;
+
+static class EnVivo
+{
+    static Func<Teclado?> teclado = () => null;
+    static (int modo, int vel, int brillo, int opcion, int r, int g, int b)? previo;
+    static CancellationTokenSource? corte;
+    static WasapiLoopbackCapture? captura;
+    static readonly object muestrasBloqueo = new();
+    static readonly float[] anillo = new float[2048];
+    static int posAnillo;
+    static double ganancia = 1;
+    static string actual = "";
+    static string zona = "todo";
+
+    public static void Registrar(Dictionary<string, Func<JsonNode?, object?>> m, Func<Teclado?> t)
+    {
+        teclado = t;
+        m["vivo.musica"] = a =>
+        {
+            bool activo = a?["activo"]?.GetValue<bool>() ?? false;
+            ganancia = Math.Clamp(a?["ganancia"]?.GetValue<double>() ?? 1, 0.2, 4);
+            int estilo = Math.Clamp(a?["estilo"]?.GetValue<int>() ?? 0, 0, 2);
+            if (!activo) { Detener(); return new { }; }
+            IniciarMusica(estilo);
+            return new { };
+        };
+        m["vivo.pantalla"] = a =>
+        {
+            bool activo = a?["activo"]?.GetValue<bool>() ?? false;
+            zona = a?["zona"]?.GetValue<string>() == "centro" ? "centro" : "todo";
+            if (!activo) { Detener(); return new { }; }
+            IniciarPantalla();
+            return new { };
+        };
+        m["vivo.estado"] = _ => new { musica = actual == "musica", pantalla = actual == "pantalla", ganancia, zona };
+    }
+
+    public static void Cerrar() => Detener();
+
+    static Teclado T() => teclado() ?? throw new InvalidOperationException("Conecta el teclado");
+
+    static void Guardar(Teclado t)
+    {
+        if (previo == null) previo = Luces.LeerCrudo(t, 0x87);
+    }
+
+    static void Detener()
+    {
+        corte?.Cancel();
+        corte = null;
+        try { captura?.StopRecording(); } catch { }
+        captura?.Dispose();
+        captura = null;
+        actual = "";
+        Thread.Sleep(60);
+        var t = teclado();
+        if (previo is { } p && t != null)
+        {
+            try { Luces.Escribir(t, 0x07, p.modo, p.vel, p.brillo, p.opcion, p.r, p.g, p.b); } catch { }
+        }
+        previo = null;
+    }
+
+    static void IniciarMusica(int estilo)
+    {
+        if (actual != "") DetenerSinRestaurar();
+        var t = T();
+        Guardar(t);
+        var p = Luces.LeerCrudo(t, 0x87);
+        Luces.Escribir(t, 0x07, 22, p.vel, Math.Max(p.brillo, 1), estilo << 4, 255, 255, 255);
+        captura = new WasapiLoopbackCapture();
+        var formato = captura.WaveFormat;
+        captura.DataAvailable += (_, e) => Recibir(e.Buffer, e.BytesRecorded, formato);
+        captura.StartRecording();
+        actual = "musica";
+        var c = new CancellationTokenSource();
+        corte = c;
+        int tasa = formato.SampleRate;
+        new Thread(() => BucleMusica(t, tasa, c.Token)) { IsBackground = true, Name = "musica" }.Start();
+    }
+
+    static void DetenerSinRestaurar()
+    {
+        corte?.Cancel();
+        corte = null;
+        try { captura?.StopRecording(); } catch { }
+        captura?.Dispose();
+        captura = null;
+        actual = "";
+        Thread.Sleep(60);
+    }
+
+    static void Recibir(byte[] b, int n, WaveFormat f)
+    {
+        if (f.Encoding != WaveFormatEncoding.IeeeFloat && f.Encoding != WaveFormatEncoding.Extensible) return;
+        int canales = f.Channels;
+        int cuadros = n / 4 / canales;
+        lock (muestrasBloqueo)
+        {
+            for (int i = 0; i < cuadros; i++)
+            {
+                float s = 0;
+                for (int c = 0; c < canales; c++) s += BitConverter.ToSingle(b, (i * canales + c) * 4);
+                anillo[posAnillo] = s / canales;
+                posAnillo = (posAnillo + 1) % anillo.Length;
+            }
+        }
+    }
+
+    public static double[] Bandas(float[] muestras, int tasa)
+    {
+        int n = muestras.Length;
+        var x = new Complex[n];
+        for (int i = 0; i < n; i++) x[i] = muestras[i] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (n - 1)));
+        Fft(x);
+        var bandas = new double[16];
+        double fmin = 40, fmax = Math.Min(16000, tasa / 2.0);
+        for (int k = 0; k < 16; k++)
+        {
+            double a = fmin * Math.Pow(fmax / fmin, k / 16.0), z = fmin * Math.Pow(fmax / fmin, (k + 1) / 16.0);
+            int ia = Math.Max(1, (int)(a * n / tasa)), iz = Math.Max(ia + 1, (int)(z * n / tasa));
+            double m = 0;
+            for (int i = ia; i < iz && i < n / 2; i++) m = Math.Max(m, x[i].Magnitude);
+            bandas[k] = m / (n / 4.0);
+        }
+        return bandas;
+    }
+
+    static void Fft(Complex[] x)
+    {
+        int n = x.Length;
+        for (int i = 1, j = 0; i < n; i++)
+        {
+            int bit = n >> 1;
+            for (; (j & bit) != 0; bit >>= 1) j ^= bit;
+            j ^= bit;
+            if (i < j) (x[i], x[j]) = (x[j], x[i]);
+        }
+        for (int len = 2; len <= n; len <<= 1)
+        {
+            var w = Complex.FromPolarCoordinates(1, -2 * Math.PI / len);
+            for (int i = 0; i < n; i += len)
+            {
+                Complex u = 1;
+                for (int k = 0; k < len / 2; k++)
+                {
+                    var a = x[i + k];
+                    var b = x[i + k + len / 2] * u;
+                    x[i + k] = a + b;
+                    x[i + k + len / 2] = a - b;
+                    u *= w;
+                }
+            }
+        }
+    }
+
+    static void BucleMusica(Teclado t, int tasa, CancellationToken c)
+    {
+        var suave = new double[16];
+        var pico = 0.02;
+        var muestras = new float[2048];
+        while (!c.IsCancellationRequested)
+        {
+            lock (muestrasBloqueo)
+            {
+                for (int i = 0; i < muestras.Length; i++) muestras[i] = anillo[(posAnillo + i) % anillo.Length];
+            }
+            var b = Bandas(muestras, tasa);
+            double max = b.Max();
+            pico = Math.Max(max, pico * 0.995);
+            pico = Math.Max(pico, 0.004);
+            var pkt = new byte[24];
+            pkt[0] = 0x0D;
+            for (int k = 0; k < 16; k++)
+            {
+                double v = Math.Clamp(Math.Pow(b[k] / pico, 0.7) * ganancia, 0, 1);
+                suave[k] = v > suave[k] ? v : suave[k] * 0.82 + v * 0.18;
+                pkt[8 + k] = (byte)Math.Round(suave[k] * 6);
+            }
+            try { t.Enviar(pkt, Suma.Bit7); } catch { break; }
+            Thread.Sleep(20);
+        }
+    }
+
+    static void IniciarPantalla()
+    {
+        if (actual != "") DetenerSinRestaurar();
+        var t = T();
+        Guardar(t);
+        var p = Luces.LeerCrudo(t, 0x87);
+        Luces.Escribir(t, 0x07, 21, p.vel, Math.Max(p.brillo, 1), 0, 0, 0, 0);
+        actual = "pantalla";
+        var c = new CancellationTokenSource();
+        corte = c;
+        new Thread(() => BuclePantalla(t, c.Token)) { IsBackground = true, Name = "pantalla" }.Start();
+    }
+
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+    [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr dc, int w, int h);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern int SetStretchBltMode(IntPtr dc, int m);
+    [DllImport("gdi32.dll")] static extern bool StretchBlt(IntPtr d, int x, int y, int w, int h, IntPtr s, int sx, int sy, int sw, int sh, int op);
+    [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr dc, IntPtr bmp, uint ini, uint lineas, byte[] bits, ref BITMAPINFO bi, uint uso);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct BITMAPINFO
+    {
+        public int biSize, biWidth, biHeight; public short biPlanes, biBitCount; public int biCompression, biSizeImage, biX, biY, biClrUsed, biClrImportant;
+        public int colores;
+    }
+
+    public static (int r, int g, int b) ColorPantalla(string zona)
+    {
+        const int W = 48, H = 27;
+        int sw = GetSystemMetrics(0), sh = GetSystemMetrics(1);
+        int x0 = 0, y0 = 0, ancho = sw, alto = sh;
+        if (zona == "centro") { x0 = sw / 4; y0 = sh / 4; ancho = sw / 2; alto = sh / 2; }
+        var pantalla = GetDC(IntPtr.Zero);
+        var mem = CreateCompatibleDC(pantalla);
+        var bmp = CreateCompatibleBitmap(pantalla, W, H);
+        var viejo = SelectObject(mem, bmp);
+        SetStretchBltMode(mem, 4);
+        StretchBlt(mem, 0, 0, W, H, pantalla, x0, y0, ancho, alto, 0x00CC0020);
+        SelectObject(mem, viejo);
+        var bi = new BITMAPINFO { biSize = 40, biWidth = W, biHeight = -H, biPlanes = 1, biBitCount = 32 };
+        var bits = new byte[W * H * 4];
+        GetDIBits(mem, bmp, 0, H, bits, ref bi, 0);
+        DeleteObject(bmp); DeleteDC(mem); ReleaseDC(IntPtr.Zero, pantalla);
+        double sr = 0, sg = 0, sb = 0, peso = 0;
+        for (int i = 0; i < W * H; i++)
+        {
+            int b = bits[i * 4], g = bits[i * 4 + 1], r = bits[i * 4 + 2];
+            int mx = Math.Max(r, Math.Max(g, b)), mn = Math.Min(r, Math.Min(g, b));
+            double w = 0.15 + (mx - mn) / 255.0 * 2 + mx / 255.0 * 0.4;
+            sr += r * w; sg += g * w; sb += b * w; peso += w;
+        }
+        return ((int)(sr / peso), (int)(sg / peso), (int)(sb / peso));
+    }
+
+    static void BuclePantalla(Teclado t, CancellationToken c)
+    {
+        double r = 0, g = 0, b = 0;
+        while (!c.IsCancellationRequested)
+        {
+            try
+            {
+                var (cr, cg, cb) = ColorPantalla(zona);
+                r += (cr - r) * 0.35; g += (cg - g) * 0.35; b += (cb - b) * 0.35;
+                double mx = Math.Max(r, Math.Max(g, b));
+                double k = mx > 8 ? Math.Min(255 / mx, 2.2) : 1;
+                t.Enviar(new byte[] { 0x0E, (byte)Math.Min(255, r * k), (byte)Math.Min(255, g * k), (byte)Math.Min(255, b * k) }, Suma.Bit7);
+            }
+            catch { }
+            Thread.Sleep(50);
+        }
+    }
+}

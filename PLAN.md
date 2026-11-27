@@ -1,4 +1,4 @@
-# Plan YokisKeys
+# Plan Yokeyz
 
 ## Etapa 1 — Base
 - [x] Identificar el protocolo del R85HE (RongYuan RY5088, id 3123)
