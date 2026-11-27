@@ -45,7 +45,7 @@ static class EnVivo
             var cuadros = a?["cuadros"]?.AsArray().Select(x => x!.AsArray().Select(y => y?.GetValue<string>() ?? "#000000").ToArray()).ToList() ?? throw new InvalidOperationException("Faltan cuadros");
             if (cuadros.Count == 0) throw new InvalidOperationException("La animación no tiene cuadros");
             int retraso = Math.Clamp(a?["retrasoMs"]?.GetValue<int>() ?? 80, 20, 5000);
-            return new { canal = IniciarAnimacion(cuadros, retraso) };
+            return new { canal = IniciarAnimacion(cuadros, retraso, a?["canal"]?.GetValue<string>() ?? "auto") };
         };
         m["vivo.estado"] = _ => new { musica = actual == "musica", pantalla = actual == "pantalla", animacion = actual == "animacion", ganancia, zona };
     }
@@ -323,28 +323,38 @@ static class EnVivo
         return h / 6 * 2 * Math.PI;
     }
 
-    public static byte[] Barras((int r, int g, int b)[] f, bool[] usados)
+    public static double[] Alturas((int r, int g, int b)[] f, bool[] usados)
     {
         const int columnas = 21, filas = 6;
-        var col = new double[columnas];
-        for (int c = 0; c < columnas; c++)
+        var alt = new double[8];
+        for (int k = 0; k < 8; k++)
         {
-            double s = 0;
-            for (int fila = 0; fila < filas; fila++)
+            int a = k * columnas / 8, z = Math.Max(a + 1, (k + 1) * columnas / 8);
+            double mejor = 0;
+            for (int c = a; c < z; c++)
             {
-                int i = c * filas + fila;
-                if (i >= f.Length || !usados[i]) continue;
-                s += Math.Max(f[i].r, Math.Max(f[i].g, f[i].b)) / 255.0;
+                double s = 0; int n = 0;
+                for (int fila = 0; fila < filas; fila++)
+                {
+                    int i = c * filas + fila;
+                    if (i >= f.Length || !usados[i]) continue;
+                    s += Math.Max(f[i].r, Math.Max(f[i].g, f[i].b)) / 255.0; n++;
+                }
+                if (n > 0) mejor = Math.Max(mejor, s / n);
             }
-            col[c] = s;
+            alt[k] = mejor;
         }
+        return alt;
+    }
+
+    public static byte[] Bandas(double[] alt)
+    {
         var v = new byte[16];
-        for (int k = 0; k < 16; k++)
+        for (int k = 0; k < 8; k++)
         {
-            int a = k * columnas / 16, z = Math.Max(a + 1, (k + 1) * columnas / 16);
-            double m = 0;
-            for (int c = a; c < z; c++) m = Math.Max(m, col[c]);
-            v[k] = (byte)Math.Clamp(Math.Round(m * 1.4), 0, 6);
+            int h = (int)Math.Round(Math.Clamp(alt[k], 0, 1) * 8);
+            int a = Math.Min(6, (h + 1) / 2), b = Math.Min(6, h - a);
+            v[k * 2] = (byte)a; v[k * 2 + 1] = (byte)Math.Max(0, b);
         }
         return v;
     }
@@ -361,45 +371,48 @@ static class EnVivo
         return ((int)(sr / n), (int)(sg / n), (int)(sb / n));
     }
 
-    static string IniciarAnimacion(List<string[]> crudos, int retraso)
+    static string IniciarAnimacion(List<string[]> crudos, int retraso, string forzar)
     {
         if (actual != "") DetenerSinRestaurar();
         var t = T();
         Guardar(t);
         var cuadros = crudos.Select(f => f.Select(Luces.DeHex).ToArray()).ToList();
-        string canal = Canal(cuadros, out var usados, out bool arcoiris, out var dom);
+        string canal = Canal(cuadros, out var usados, out _, out _);
+        if (forzar == "color" || forzar == "barras") canal = forzar;
         var p = Luces.LeerCrudo(t, 0x87);
         int brillo = Math.Max(p.brillo, 1);
         if (canal == "color") Luces.Escribir(t, 0x07, 21, p.vel, brillo, 0, 0, 0, 0);
-        else
-        {
-            double mx = Math.Max(dom.r, Math.Max(dom.g, dom.b));
-            double k = mx > 0 ? 255 / mx : 1;
-            Luces.Escribir(t, 0x07, 22, p.vel, brillo, arcoiris ? 0 : 4, (int)(dom.r * k), (int)(dom.g * k), (int)(dom.b * k));
-        }
+        else Luces.Escribir(t, 0x07, 22, p.vel, brillo, 0, 255, 255, 255);
         actual = "animacion";
         var c = new CancellationTokenSource();
         corte = c;
-        var paquetes = cuadros.Select(f =>
-        {
-            if (canal == "color")
-            {
-                var (r, g, b) = Promedio(f, usados);
-                return new byte[] { 0x0E, (byte)r, (byte)g, (byte)b };
-            }
-            var pkt = new byte[24];
-            pkt[0] = 0x0D;
-            Barras(f, usados).CopyTo(pkt, 8);
-            return pkt;
-        }).ToList();
+        var colores = cuadros.Select(f => Promedio(f, usados)).ToList();
+        var alturas = cuadros.Select(f => Alturas(f, usados)).ToList();
         new Thread(() =>
         {
             var reloj = System.Diagnostics.Stopwatch.StartNew();
+            int n = cuadros.Count;
             while (!c.IsCancellationRequested)
             {
-                int k = (int)(reloj.ElapsedMilliseconds / retraso % paquetes.Count);
-                try { t.Enviar(paquetes[k], Suma.Bit7); } catch { break; }
-                Thread.Sleep(Math.Min(30, retraso));
+                double pos = reloj.Elapsed.TotalMilliseconds / retraso;
+                int k = (int)(pos % n), k2 = (k + 1) % n;
+                double u = pos - Math.Floor(pos);
+                byte[] pkt;
+                if (canal == "color")
+                {
+                    var (r1, g1, b1) = colores[k]; var (r2, g2, b2) = colores[k2];
+                    pkt = new byte[] { 0x0E, (byte)(r1 + (r2 - r1) * u), (byte)(g1 + (g2 - g1) * u), (byte)(b1 + (b2 - b1) * u) };
+                }
+                else
+                {
+                    var mezcla = new double[8];
+                    for (int x = 0; x < 8; x++) mezcla[x] = alturas[k][x] + (alturas[k2][x] - alturas[k][x]) * u;
+                    pkt = new byte[24];
+                    pkt[0] = 0x0D;
+                    Bandas(mezcla).CopyTo(pkt, 8);
+                }
+                try { t.Enviar(pkt, Suma.Bit7); } catch { break; }
+                Thread.Sleep(20);
             }
         }) { IsBackground = true, Name = "animacion" }.Start();
         return canal;

@@ -197,6 +197,36 @@
         ];
       }
       let anim = biblioteca[0];
+      let enVivo = false, canalVivo = 'barras';
+      const dm = App.modelo();
+      const esTecla = new Set(dm.teclas.map(t => t.i));
+      const brilloDe = x => { const n = parseInt(x.slice(1), 16); return Math.max(n >> 16 & 255, n >> 8 & 255, n & 255) / 255; };
+      function simular(cuadro, canal) {
+        const salida = Anim.vacio();
+        if (canal === 'color') {
+          let r = 0, g = 0, b = 0;
+          dm.teclas.forEach(t => { const n = parseInt((cuadro[t.i] || '#000000').slice(1), 16); r += n >> 16 & 255; g += n >> 8 & 255; b += n & 255; });
+          const k = dm.teclas.length || 1, mx = Math.max(r, g, b) / k;
+          const f = mx > 0 ? Math.min(2.2, 255 / mx) : 1;
+          const hex = Anim.aHex([r / k * f, g / k * f, b / k * f]);
+          dm.teclas.forEach(t => { salida[t.i] = hex; });
+          return salida;
+        }
+        const ahora = performance.now() / 1000;
+        for (let k = 0; k < 8; k++) {
+          const a = Math.floor(k * 21 / 8), z = Math.max(a + 1, Math.floor((k + 1) * 21 / 8));
+          let mejor = 0;
+          for (let col = a; col < z; col++) {
+            let s = 0, n = 0;
+            for (let fila = 0; fila < 6; fila++) { const i = col * 6 + fila; if (!esTecla.has(i)) continue; s += brilloDe(cuadro[i] || '#000000'); n++; }
+            if (n) mejor = Math.max(mejor, s / n);
+          }
+          const filas = Math.round(Math.min(1, mejor) * 6);
+          const hex = Anim.aHex(Anim.hsv((k / 8 + ahora * 0.15) % 1, 1, 1));
+          for (let col = a; col < z; col++) for (let fila = 0; fila < 6; fila++) if (5 - fila < filas && esTecla.has(col * 6 + fila)) salida[col * 6 + fila] = hex;
+        }
+        return salida;
+      }
       let actual = 0, reproduciendo = true, velocidad = 1, cebolla = false, color = '#ffffff', herramienta = 0;
       let modoGen = false, gen = anim.gen ? JSON.parse(JSON.stringify(anim.gen)) : { efecto: 'arcoiris', params: {} };
       let nGen = Math.min(anim.cuadros.length || 48, limites.cuadrosMax);
@@ -247,7 +277,7 @@
         actual = Math.min(actual, cs.length - 1);
         let c = cs[actual];
         if (cebolla && !modoGen && !reproduciendo && actual > 0) c = Anim.cebolla(c, cs[actual - 1], 0.3);
-        vista.pintar(c);
+        vista.pintar(enVivo ? simular(c, canalVivo) : c);
         contador.textContent = String(actual + 1).padStart(2, '0') + ' / ' + String(cs.length).padStart(2, '0');
         const botones = linea.querySelectorAll('.cuadro:not(.cuadro-mas)');
         botones.forEach((x, k) => { const si = k === actual && !modoGen; x.classList.toggle('activo', si); x.setAttribute('aria-current', si ? 'true' : 'false'); });
@@ -471,17 +501,19 @@
         linea.classList.toggle('apagada', modoGen);
       }
 
-      let enVivo = false;
+      const canalSel = h('select', { class: 'campo', 'aria-label': 'Cómo se ve en el teclado' }, [['auto', 'Automático'], ['barras', 'Barras'], ['color', 'Todo un color']].map(([v, n]) => h('option', { value: v }, n)));
       const textoVivo = h('span', {}, 'Reproducir en el teclado');
       const vivo = h('button', { class: 'boton primario anim-subir', type: 'button' }, App.svg(ICO.subir), textoVivo);
-      const ponerVivo = x => { enVivo = x; vivo.classList.toggle('subiendo', x); textoVivo.textContent = x ? 'Detener en el teclado' : 'Reproducir en el teclado'; };
+      const ponerVivo = x => { enVivo = x; pintarCuadro(); vivo.classList.toggle('subiendo', x); textoVivo.textContent = x ? 'Detener en el teclado' : 'Reproducir en el teclado'; };
       vivo.addEventListener('click', async () => {
         if (enVivo) { await App.llamar('vivo.animacion', { activo: false }).catch(() => { }); ponerVivo(false); return; }
         const a = Anim.ajustarALimites(anim, limites);
         try {
-          const r = await App.llamar('vivo.animacion', { activo: true, cuadros: a.cuadros, retrasoMs: a.retrasoMs });
+          const r = await App.llamar('vivo.animacion', { activo: true, cuadros: a.cuadros, retrasoMs: a.retrasoMs, canal: canalSel.value });
+          canalVivo = r && r.canal === 'color' ? 'color' : 'barras';
           ponerVivo(true);
-          App.aviso(r && r.canal === 'color' ? 'En vivo: todo el teclado cambia de color con la animación' : 'En vivo: la animación se muestra como barras por columna');
+          pintarCuadro();
+          App.aviso(canalVivo === 'color' ? 'En vivo: todo el teclado sigue el color de la animación' : 'En vivo: 8 barras arcoíris siguen la animación');
         } catch (e) { }
       });
       limpiar.push(() => { if (enVivo) App.llamar('vivo.animacion', { activo: false }).catch(() => { }); });
@@ -493,7 +525,8 @@
         await App.llamar('pintar.poner', { capa, colores: Anim.normalizarCuadro(anim.cuadros[actual] || Anim.vacio()) }, { guardar: true });
         App.aviso('Cuadro fijado en la imagen ' + (capa + 1));
       }, 'chico');
-      acciones.append(capaFija, fijar, vivo);
+      canalSel.addEventListener('change', async () => { if (enVivo) { vivo.click(); setTimeout(() => vivo.click(), 300); } });
+      acciones.append(capaFija, fijar, canalSel, vivo);
 
       const teclas = e => {
         if (e.target.closest('input, textarea, select, [contenteditable], dialog')) return;

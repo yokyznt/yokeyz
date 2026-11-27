@@ -56,7 +56,7 @@
       'pintar.leer': a => ({ colores: estado.capas[a.capa || 0].slice() }),
       'pintar.poner': a => { estado.capas[a.capa] = a.colores.slice(); estado.luz.modo = 13; estado.luz.capa = a.capa; return {}; },
       'anim.limites': () => ({ cuadrosMax: 255, retrasoMinMs: 10, retrasoMaxMs: 5000 }),
-      'vivo.animacion': a => { estado.vivo = { musica: false, pantalla: false, animacion: !!a.activo }; return { canal: 'barras' }; },
+      'vivo.animacion': a => { estado.vivo = { musica: false, pantalla: false, animacion: !!a.activo }; return { canal: a.canal === 'color' ? 'color' : 'barras' }; },
       'vivo.musica': a => { estado.vivo = { musica: !!a.activo, pantalla: false }; return {}; },
       'vivo.pantalla': a => { estado.vivo = { musica: false, pantalla: !!a.activo }; return {}; },
       'vivo.estado': () => ({ ...estado.vivo }),

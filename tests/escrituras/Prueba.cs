@@ -143,6 +143,65 @@ static class Prueba
         Ok("9 animación subida y corriendo", r[1] == 25, H(r) + $" ({cuadros.Count} cuadros, {sw.ElapsedMilliseconds} ms)");
     }
 
+    static (double envio, double total) Cuadro(int capa, byte[] d, bool ultimo)
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        for (int pg = 0; pg < 7; pg++)
+        {
+            var pkt = new byte[64];
+            pkt[0] = 0x0C; pkt[1] = (byte)capa; pkt[2] = 255; pkt[3] = (byte)pg;
+            pkt[4] = (byte)(pg == 6 ? 42 : 56); pkt[5] = (byte)(pg == 6 && ultimo ? 1 : 0);
+            int n = Math.Min(56, d.Length - pg * 56);
+            if (n > 0) Array.Copy(d, pg * 56, pkt, 8, n);
+            t.Enviar(pkt, Suma.Bit7);
+        }
+        double envio = sw.Elapsed.TotalMilliseconds;
+        var r = t.Pedir(new byte[] { 0x8F });
+        return (envio, sw.Elapsed.TotalMilliseconds);
+    }
+
+    static byte[] Columna(int c, byte r, byte g, byte b)
+    {
+        var d = new byte[378];
+        for (int f = 0; f < 6; f++) { int i = c * 6 + f; d[i * 3] = r; d[i * 3 + 1] = g; d[i * 3 + 2] = b; }
+        return d;
+    }
+
+    static void Prueba12()
+    {
+        var o87 = P(0x87)[..8];
+        var o4 = Luces.LeerImagenCruda(t, 4);
+        try
+        {
+            Luces.Escribir(t, 0x07, 13, 0, 4, 4 << 4, 0, 200, 200);
+            Thread.Sleep(300);
+            foreach (var (ultimo, nombre, r, g, b) in new[] { (false, "rojo sin guardar", (byte)255, (byte)0, (byte)0), (true, "verde guardando", (byte)0, (byte)255, (byte)0), (false, "azul sin guardar", (byte)0, (byte)0, (byte)255) })
+            {
+                var tiempos = new List<(double envio, double total)>();
+                var reloj = System.Diagnostics.Stopwatch.StartNew();
+                for (int k = 0; k < 84; k++)
+                {
+                    tiempos.Add(Cuadro(4, Columna(k % 21, r, g, b), ultimo));
+                    Thread.Sleep(50);
+                }
+                var envio = tiempos.Select(x => x.envio).ToList();
+                var total = tiempos.Select(x => x.total).ToList();
+                L($"{nombre}: {reloj.ElapsedMilliseconds} ms 63 cuadros; envio medio {envio.Average():F1} ms max {envio.Max():F1}; con lectura medio {total.Average():F1} max {total.Max():F1}");
+                var leida = Luces.LeerImagenCruda(t, 4);
+                var ult = Columna(83 % 21, r, g, b);
+                L($"  lectura 0x8C capa 4 = ultimo cuadro: {leida.Take(378).SequenceEqual(ult)}");
+                Luces.EscribirImagenCruda(t, 4, new byte[378]);
+                Thread.Sleep(2500);
+            }
+        }
+        finally
+        {
+            Luces.EscribirImagenCruda(t, 4, o4.Take(378).ToArray());
+            Luces.Escribir(t, 0x07, o87[1], o87[2], o87[3], o87[4], o87[5], o87[6], o87[7]);
+            Ok("12 restaurado", P(0x87)[..8].SequenceEqual(o87) && Luces.LeerImagenCruda(t, 4).Take(378).SequenceEqual(o4.Take(378)), H(P(0x87)[..8]));
+        }
+    }
+
     static void Prueba11()
     {
         Luces.Escribir(t, 0x07, 16, 0, 4, 8, 255, 0, 0);
@@ -294,6 +353,7 @@ static class Prueba
         t = Teclado.Abrir() ?? throw new InvalidOperationException("sin teclado");
         Modulos.Registrar(m, () => t);
         var pruebas = args.Length > 0 ? args[0].Split(',').Select(int.Parse).ToList() : new List<int> { 1, 2, 3, 4, 6, 5, 7, 8 };
+        if (pruebas.Count == 1 && pruebas[0] == 12) { Prueba12(); Console.WriteLine(string.Join("\n", log)); return 0; }
         if (pruebas.Count == 1 && pruebas[0] == 11) { Prueba11(); Console.WriteLine(string.Join("\n", log)); return 0; }
         var refArchivo = Path.Combine(salida, "foto-referencia.json");
         var inicio = Foto();
