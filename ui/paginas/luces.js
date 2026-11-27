@@ -58,12 +58,13 @@
       let imagen = null;
       const tk = h('div', { class: 'heroe-tk' });
       const vista = crearTeclado(tk, { datos: d, etiquetas: true });
-      const nombre = h('span', { class: 'chip chip-vivo' }, h('span', { class: 'punto si' }), MODOS[l.modo] || '');
+      const nombre = h('span', { class: 'chip chip-vivo' }, h('span', { class: 'punto si' }), h('span', {}, MODOS[l.modo] || ''));
       const brilloGlobal = () => 0.35 + l.brillo / 4 * 0.65;
 
       async function previa() {
         paradas.forEach(f => f()); paradas = [];
         nombre.lastChild.textContent = MODOS[l.modo] || '';
+        nombre.firstChild.className = 'punto' + (l.modo ? ' si' : '');
         if (l.modo === 13) {
           imagen = (await App.llamar('pintar.leer', { capa: l.capa || 0 })).colores;
           vista.pintar(imagen.map(c => escalar(c, brilloGlobal())));
@@ -76,14 +77,23 @@
 
       const tarjetas = MODOS.map((n, i) => {
         const tira = h('span', { class: 'modo-tira' }, Array.from({ length: 10 }, () => h('i')));
-        return h('button', { class: 'modo', type: 'button', 'aria-pressed': i === l.modo ? 'true' : 'false', onclick: () => cambiar({ modo: i }) }, tira, h('span', { class: 'modo-nombre' }, n), h('span', { class: 'mono' }, String(i).padStart(2, '0')));
+        const b = h('button', { class: 'modo', type: 'button', 'aria-pressed': i === l.modo ? 'true' : 'false', onclick: () => cambiar({ modo: i }) }, h('span', { class: 'modo-cabeza' }, h('span', { class: 'modo-nombre' }, n), h('span', { class: 'mono' }, String(i).padStart(2, '0'))), tira);
+        b._tira = [...tira.childNodes];
+        return b;
       });
-      const muestrasTira = d.teclas.filter(t => t.y > 3 && t.y < 4).slice(0, 10).map(t => t.i);
+      const columnas = Array.from({ length: 10 }, (_, k) => d.teclas.filter(t => Math.min(9, Math.floor((t.x + t.w / 2) / d.ancho * 10)) === k).map(t => t.i));
+      const luz = c => { const n = parseInt(c.slice(1), 16); return (n >> 16 & 255) + (n >> 8 & 255) + (n & 255); };
       tiras = animar(f => {
         tarjetas.forEach((b, i) => {
+          if (i === 0) { b._tira.forEach(x => { x.style.background = ''; }); return; }
           const [ef, p] = efectoDe(i, Object.assign({}, l, { color: '#ffffff', arcoiris: i !== 1 && i !== 2 }));
           const c = i === 13 ? null : Anim.cuadro(ef, p, f, null);
-          b.firstChild.childNodes.forEach((x, k) => { x.style.background = i === 13 ? ['#ff2d55', '#ffd400', '#2fe06a', '#00d1ff', '#8a3dff'][k % 5] : c[muestrasTira[k]]; });
+          b._tira.forEach((x, k) => {
+            if (i === 13) { x.style.background = ['#ff2d55', '#ffd400', '#2fe06a', '#00d1ff', '#8a3dff'][k % 5]; return; }
+            let mejor = '#000000';
+            for (const t of columnas[k]) if (luz(c[t]) > luz(mejor)) mejor = c[t];
+            x.style.background = luz(mejor) < 60 ? '' : mejor;
+          });
         });
       }, 4200);
 
@@ -137,7 +147,7 @@
         latColor.poner(s.color || '#ffffff'); latArc.poner(s.arcoiris);
         colaL = colaL.then(() => App.llamar('luces.lateral', s, { guardar: true })).catch(() => { });
       }
-      const latModos = h('div', { class: 'grupos' }, LATERAL.map((n, i) => h('button', { class: 'grupo', type: 'button', 'aria-pressed': i === s.modo ? 'true' : 'false', onclick: e => { latModos.querySelectorAll('.grupo').forEach(b => b.setAttribute('aria-pressed', b === e.currentTarget ? 'true' : 'false')); lateral({ modo: i }); } }, n)));
+      const latModos = h('div', { class: 'grupos grupos-rejilla' }, LATERAL.map((n, i) => h('button', { class: 'grupo', type: 'button', 'aria-pressed': i === s.modo ? 'true' : 'false', onclick: e => { latModos.querySelectorAll('.grupo').forEach(b => b.setAttribute('aria-pressed', b === e.currentTarget ? 'true' : 'false')); lateral({ modo: i }); } }, n)));
       pintarBarra();
 
       v.append(
@@ -146,8 +156,8 @@
           App.bloque('Efecto', null, null, h('div', { class: 'modos' }, tarjetas)),
           h('div', { class: 'pegado columna' },
             App.bloque('Ajustes del efecto', null, null, bri, vel, dirCaja, capaCaja, color, arc),
-            App.bloque('Barra de luz', 'La luz de neón de atrás.', null,
-              latModos, h('div', { style: { height: '16px' } }), latBri, latVel, h('div', { style: { height: '16px' } }), latColor, latArc))));
+            App.bloque('Barra de luz', 'El neón de la parte de atrás.', null,
+              latModos, latBri, latVel, latColor, latArc))));
       controles();
       previa();
     },

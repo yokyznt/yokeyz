@@ -4,3 +4,4 @@ publish/
 *.user
 docs/research/ref-linux/
 scratch/
+tests/escrituras/salida/

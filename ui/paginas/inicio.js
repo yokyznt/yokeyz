@@ -20,21 +20,24 @@
       const perfiles = App.segmentado(['Perfil 1', 'Perfil 2', 'Perfil 3', 'Perfil 4'], e.perfil || 0, async i => {
         await App.llamar('perfil.poner', { n: i }, { guardar: true });
         App.aviso('Perfil ' + (i + 1) + ' activo');
-      });
+      }, true);
+      perfiles.setAttribute('aria-label', 'Perfil activo');
+      const icono = id => { const s = document.querySelector('#nav [data-id="' + id + '"] svg'); return App.svg(s ? s.innerHTML : ''); };
       const acc = (id, titulo, texto) => h('button', { class: 'acceso', type: 'button', onclick: () => App.ir(id) },
-        h('span', { class: 'fila' }, App.svg(document.querySelector('#nav [data-id="' + id + '"] svg').innerHTML), h('span', { class: 'flecha' }, '→')),
+        h('span', { class: 'fila' }, h('span', { class: 'acceso-ico' }, icono(id)), h('span', { class: 'flecha', 'aria-hidden': 'true' }, '→')),
         h('span', {}, h('b', { class: 'acceso-t' }, titulo), h('span', { class: 'acceso-p' }, texto)));
+      const dato = (t, valor) => h('div', {}, h('span', { class: 'etiqueta' }, t), h('b', { class: 'mono' }, valor));
       v.append(
         h('div', { class: 'heroe heroe-inicio' },
-          h('div', { class: 'heroe-cabeza' }, h('span', { class: 'chip' }, h('span', { class: 'punto ' + (e.conectado ? 'si' : 'no') }), e.conectado ? (yk.real ? 'Conectado por USB' : 'Modo demostración') : 'Conecta el teclado'), h('span', { class: 'etiqueta' }, e.modelo)),
-          tk),
-        h('div', { class: 'datos' },
-          h('div', {}, h('span', { class: 'etiqueta' }, 'Firmware'), h('b', { class: 'mono' }, e.version || '—')),
-          h('div', {}, h('span', { class: 'etiqueta' }, 'Polling'), h('b', { class: 'mono' }, aj ? aj.polling + ' Hz' : '—')),
-          h('div', {}, h('span', { class: 'etiqueta' }, 'Teclas'), h('b', { class: 'mono' }, d.teclas.length + ' magnéticas'))),
-        h('div', { style: { height: '14px' } }),
-        App.bloque('Perfil activo', 'Cada perfil guarda sus teclas y su magnético.', null, perfiles),
-        h('div', { style: { height: '14px' } }),
+          h('div', { class: 'heroe-cabeza' },
+            h('span', { class: 'chip chip-vivo' }, h('span', { class: 'punto ' + (e.conectado ? 'si' : 'no') }), e.conectado ? (yk.real ? 'Conectado por USB' : 'Modo demostración') : 'Conecta el teclado'),
+            h('span', { class: 'heroe-der' }, h('span', { class: 'etiqueta' }, 'Perfil activo'), perfiles)),
+          tk,
+          h('div', { class: 'datos' },
+            dato('Modelo', (e.modelo || 'R85HE').replace(/^Attack Shark\s*/i, '')),
+            dato('Firmware', e.version || '—'),
+            dato('Polling', aj ? aj.polling + ' Hz' : '—'),
+            dato('Teclas', d.teclas.length + ' magnéticas'))),
         h('div', { class: 'accesos' },
           acc('animaciones', 'Animaciones', 'Crea y sube las tuyas'),
           acc('pintar', 'Pintar', 'Un color por tecla'),

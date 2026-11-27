@@ -30,23 +30,33 @@ static class Teclas
 
     public static byte[] LeerFn(Teclado t, int so, int perfil) => Paginas(t, new byte[] { 0x90, (byte)so, (byte)perfil, 255, 0 }, 4, 8)[..(N * 4)];
 
-    public static void PonerTecla(Teclado t, int perfil, int capa, int i, byte[] v)
+    public static byte[] PaqueteTecla(int perfil, int capa, int i, byte[] v)
     {
         if (i < 0 || i >= N) throw new InvalidOperationException("Tecla inválida");
         var pkt = new byte[12];
         pkt[0] = 0x0A; pkt[1] = (byte)perfil; pkt[2] = (byte)i; pkt[5] = 1; pkt[6] = (byte)capa;
         Array.Copy(v, 0, pkt, 8, 4);
-        if (!t.Enviar(pkt)) throw new InvalidOperationException("No se pudo cambiar la tecla");
-        Thread.Sleep(15);
+        return pkt;
     }
 
-    public static void PonerFn(Teclado t, int so, int perfil, int i, byte[] v)
+    public static byte[] PaqueteFn(int so, int perfil, int i, byte[] v)
     {
         if (i < 0 || i >= N) throw new InvalidOperationException("Tecla inválida");
         var pkt = new byte[12];
         pkt[0] = 0x10; pkt[1] = (byte)so; pkt[2] = (byte)perfil; pkt[3] = (byte)i;
         Array.Copy(v, 0, pkt, 8, 4);
-        if (!t.Enviar(pkt)) throw new InvalidOperationException("No se pudo cambiar la tecla Fn");
+        return pkt;
+    }
+
+    public static void PonerTecla(Teclado t, int perfil, int capa, int i, byte[] v)
+    {
+        if (!t.Enviar(PaqueteTecla(perfil, capa, i, v))) throw new InvalidOperationException("No se pudo cambiar la tecla");
+        Thread.Sleep(15);
+    }
+
+    public static void PonerFn(Teclado t, int so, int perfil, int i, byte[] v)
+    {
+        if (!t.Enviar(PaqueteFn(so, perfil, i, v))) throw new InvalidOperationException("No se pudo cambiar la tecla Fn");
         Thread.Sleep(15);
     }
 
@@ -59,7 +69,7 @@ static class Teclas
             int i = c!["i"]!.GetValue<int>();
             var v = c["valor"]!.AsArray().Select(x => (byte)x!.GetValue<int>()).ToArray();
             if (v.Length != 4) throw new InvalidOperationException("Valor de tecla inválido");
-            if (v[0] == 9 && v[2] > 15) throw new InvalidOperationException("Macro fuera de rango");
+            if (v[0] == 9 && (v[1] > 2 || v[2] > 15)) throw new InvalidOperationException("Macro fuera de rango");
             yield return (i, v);
         }
     }
@@ -138,7 +148,7 @@ static class Teclas
         return r;
     }
 
-    public static void EscribirMacro(Teclado t, int n, byte[] datos)
+    public static List<byte[]> PaquetesMacro(int n, byte[] datos)
     {
         if (n < 0 || n > 15) throw new InvalidOperationException("Macro inválida");
         var d = new byte[280];
@@ -146,11 +156,21 @@ static class Teclas
         int paginas = 0;
         for (int p = 0; p < 5; p++) if (d.Skip(p * 56).Take(56).Any(x => x != 0)) paginas = p + 1;
         paginas = Math.Max(1, paginas);
+        var res = new List<byte[]>();
         for (int p = 0; p < paginas; p++)
         {
             var pkt = new byte[64];
             pkt[0] = 0x0B; pkt[1] = (byte)n; pkt[2] = (byte)p; pkt[3] = 56; pkt[4] = (byte)(p == paginas - 1 ? 1 : 0);
             Array.Copy(d, p * 56, pkt, 8, 56);
+            res.Add(pkt);
+        }
+        return res;
+    }
+
+    public static void EscribirMacro(Teclado t, int n, byte[] datos)
+    {
+        foreach (var pkt in PaquetesMacro(n, datos))
+        {
             if (!t.Enviar(pkt)) throw new InvalidOperationException("No se pudo guardar la macro");
             Thread.Sleep(15);
         }

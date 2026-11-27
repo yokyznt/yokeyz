@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Yokeyz</RootNamespace>
+    <NoWarn>SYSLIB1054;CA1416;CS8618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../Hid.cs;../../Luces.cs;../../EnVivo.cs;../../Teclas.cs;../../Magnetico.cs;../../Ajustes.cs" />
+  </ItemGroup>
+</Project>

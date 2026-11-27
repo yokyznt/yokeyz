@@ -1,10 +1,11 @@
 (function () {
   const { h } = App;
   const NEGRO = '#000000';
+  const PISTAS = ['Clic o arrastra para pintar', 'Clic para rellenar la zona', 'Clic en una tecla para tomar su color', 'Clic o arrastra para apagar'];
 
   Paginas.pintar = {
     titulo: 'Pintar',
-    ayuda: 'Elige un color y pinta las teclas. Se guarda en el teclado.',
+    ayuda: 'Un color por tecla. Se guarda en el teclado.',
     async montar(v, acciones) {
       const d = App.modelo();
       const l = await App.llamar('luces.leer');
@@ -15,8 +16,8 @@
       const tk = h('div', { class: 'heroe-tk' });
       const vista = crearTeclado(tk, {
         datos: d, alTocar: (i, tipo) => {
+          if (herramienta === 2) { if (tipo === 'inicio' && colores[i] !== NEGRO) { color = colores[i]; selector.poner(color); App.aviso('Color tomado'); } return; }
           if (tipo === 'inicio') historial.push(colores.slice());
-          if (herramienta === 2) { color = colores[i] === NEGRO ? color : colores[i]; selector.poner(color); App.aviso('Color tomado'); return; }
           if (herramienta === 1) { if (tipo === 'inicio') colores = Anim.rellenar(colores, i, color); }
           else colores[i] = herramienta === 3 ? NEGRO : color;
           marcar();
@@ -24,13 +25,27 @@
       });
       vista.pintar(colores);
       const estado = h('span', { class: 'etiqueta' }, '');
-      function marcar() { cambiado = true; vista.pintar(colores); estado.textContent = 'Sin guardar'; guardar.disabled = false; }
-      const selector = App.selectorColor(color, c => { color = c; if (herramienta >= 2) { herramienta = 0; herr.elegir(0); } });
-      const herr = App.segmentado(['Pincel', 'Cubeta', 'Gotero', 'Borrar'], 0, i => { herramienta = i; }, true);
+      const pista = h('span', { class: 'etiqueta' }, PISTAS[0]);
+      function marcar() { cambiado = true; vista.pintar(colores); pintarUsados(); estado.textContent = 'Sin guardar'; guardar.disabled = false; }
+      const usados = h('div', { class: 'color-muestras usados' });
+      const usadosCaja = h('div', { class: 'usados-caja' }, h('span', { class: 'etiqueta' }, 'En esta imagen'), usados);
+      let firmaUsados = '';
+      function pintarUsados() {
+        const u = [...new Set(colores.filter(c => c && c.toLowerCase() !== NEGRO).map(c => c.toLowerCase()))].slice(0, 16);
+        const firma = u.join();
+        if (firma === firmaUsados) return;
+        firmaUsados = firma;
+        usados.replaceChildren(...u.map(c => h('button', { class: 'muestra', type: 'button', style: { '--c': c }, 'aria-label': c, title: c, onclick: () => { color = c; selector.poner(c); if (herramienta >= 2) herr.elegir(0); } })));
+        usadosCaja.hidden = !u.length;
+      }
+      const selector = App.selectorColor(color, c => { color = c; if (herramienta >= 2) herr.elegir(0); });
+      const herr = App.segmentado(['Pincel', 'Cubeta', 'Gotero', 'Borrar'], 0, i => { herramienta = i; pista.textContent = PISTAS[i]; }, true);
       const capas = App.segmentado(['1', '2', '3', '4', '5'], capa, async i => {
+        if (i === capa) return;
         if (cambiado && !(await App.dialogo('¿Cambiar de imagen?', 'Perderás lo que no guardaste en esta.', { si: 'Cambiar' }))) { capas.elegir(capa); return; }
-        capa = i; colores = (await App.llamar('pintar.leer', { capa })).colores; cambiado = false; estado.textContent = ''; guardar.disabled = true; vista.pintar(colores);
+        capa = i; colores = (await App.llamar('pintar.leer', { capa })).colores; historial.length = 0; cambiado = false; estado.textContent = ''; guardar.disabled = true; vista.pintar(colores); pintarUsados();
       }, true);
+      capas.setAttribute('aria-label', 'Imagen guardada');
       const todo = () => { historial.push(colores.slice()); d.teclas.forEach(t => { colores[t.i] = color; }); marcar(); };
       const limpiar = () => { historial.push(colores.slice()); colores = colores.map(() => NEGRO); marcar(); };
       const deshacer = () => { if (!historial.length) return; colores = historial.pop(); marcar(); };
@@ -55,16 +70,16 @@
       }, 'primario');
       guardar.disabled = true;
       acciones.append(estado, guardar);
+      pintarUsados();
       v.append(
-        h('div', { class: 'heroe' }, h('div', { class: 'heroe-cabeza' }, h('span', { class: 'chip' }, 'Imagen ' + (capa + 1)), h('span', { class: 'etiqueta' }, 'Clic o arrastra')), tk),
-        h('div', { class: 'tres' },
-          App.bloque('Color', null, null, selector, h('div', { style: { height: '14px' } }), herr),
-          App.bloque('Rellenar', null, null,
-            h('div', { class: 'fila' }, App.boton('Todo', todo, 'chico'), App.boton('Arcoíris', arcoiris, 'chico'), App.boton('Apagar todo', limpiar, 'chico'), App.boton('Deshacer', deshacer, 'chico')),
-            h('div', { class: 'separa', style: { margin: '14px 0' } }),
-            h('div', { class: 'fila' }, h('span', { class: 'etiqueta' }, 'Degradado hasta'), selB),
-            h('div', { class: 'fila', style: { marginTop: '10px' } }, App.boton('Horizontal', () => degradado('h'), 'chico'), App.boton('Vertical', () => degradado('v'), 'chico'))),
-          App.bloque('Imagen guardada', 'El teclado guarda 5 imágenes.', null, capas)));
+        h('div', { class: 'heroe' },
+          h('div', { class: 'heroe-cabeza' }, herr, pista, h('span', { class: 'heroe-der' }, h('span', { class: 'etiqueta' }, 'Imagen'), capas)),
+          tk),
+        h('div', { class: 'dos-iguales estirar' },
+          App.bloque('Color', null, null, selector, usadosCaja),
+          App.bloque('Rellenar', null, [App.boton('Deshacer', deshacer, 'chico', '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>')],
+            h('div', { class: 'fila' }, App.boton('Todo', todo, 'chico'), App.boton('Arcoíris', arcoiris, 'chico'), App.boton('Apagar todo', limpiar, 'chico')),
+            h('div', { class: 'fila degradado' }, h('span', { class: 'control-texto' }, 'Degradado hasta'), selB, App.boton('Horizontal', () => degradado('h'), 'chico'), App.boton('Vertical', () => degradado('v'), 'chico')))));
       this._teclas = e => { if (e.ctrlKey && e.key === 'z') { e.preventDefault(); deshacer(); } };
       addEventListener('keydown', this._teclas);
     },

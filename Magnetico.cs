@@ -56,63 +56,74 @@ static class Magnetico
         return new { paso = 1.0 / f, factor = f, teclas };
     }
 
-    static void Simple(Teclado t, int sub, int i, bool ultimo, params byte[] datos)
+    public static byte[] PaqueteSimple(int sub, int i, bool ultimo, byte[] datos)
     {
         var pkt = new byte[8 + datos.Length];
         pkt[0] = 0x65; pkt[1] = (byte)sub; pkt[2] = 0; pkt[3] = (byte)i; pkt[4] = (byte)(ultimo ? 1 : 0);
         datos.CopyTo(pkt, 8);
-        if (!t.Enviar(pkt)) throw new InvalidOperationException("No se pudo ajustar la tecla");
-        Thread.Sleep(8);
+        return pkt;
     }
 
-    static byte[] U16(double mm, double min, double max)
+    static byte[] U16(double mm, double min, double max, int f)
     {
-        int v = (int)Math.Round(Math.Clamp(mm, min, max) * factor);
+        int v = (int)Math.Round(Math.Clamp(mm, min, max) * f);
         return new[] { (byte)(v & 255), (byte)(v >> 8) };
     }
 
     static int ModoNum(string? m) => m switch { "dks" => 2, "modtap" => 3, "toggle" => 4, "toggle2" => 5, "snaptap" => 7, _ => 0 };
 
-    static void Poner(Teclado t, JsonNode? a)
+    public static List<byte[]> Plan(JsonNode? a, byte[] modos, int f)
     {
-        Factor(t);
         var lista = a?["teclas"]?.AsArray() ?? throw new InvalidOperationException("Faltan teclas");
-        Respaldo.Automatico(t);
-        var modos = Sub(t, 7, 2);
+        var res = new List<byte[]>();
         foreach (var n in lista)
         {
             int i = n!["i"]!.GetValue<int>();
             if (i < 0 || i >= N) throw new InvalidOperationException("Tecla inválida");
-            var ops = new List<(int sub, byte[] d)>();
-            if (n["actuacion"] is { } ac) ops.Add((0, U16(ac.GetValue<double>(), 0.1, 3.4)));
-            if (n["liberacion"] is { } li) ops.Add((1, U16(li.GetValue<double>(), 0.1, 3.4)));
-            if (n["rtPresion"] is { } rp) ops.Add((2, U16(rp.GetValue<double>(), 0.005, 2.5)));
-            if (n["rtLiberacion"] is { } rl) ops.Add((3, U16(rl.GetValue<double>(), 0.005, 2.5)));
-            if (n["muertaAbajo"] is { } ma) ops.Add((6, U16(ma.GetValue<double>(), 0, 1)));
-            if (n["muertaArriba"] is { } mr) ops.Add((251, new[] { (byte)Math.Round(Math.Clamp(mr.GetValue<double>(), 0, 1) * factor) }));
-            if (n["dks"]?["recorrido"] is { } dr) ops.Add((4, U16(dr.GetValue<double>(), 0.1, 3.4)));
-            if (n["dks"]?["filas"] is JsonArray fs) ops.Add((8, fs.Select(x => (byte)x!.GetValue<int>()).Take(4).Concat(new byte[4]).Take(4).ToArray()));
-            if (n["modtapMs"] is { } mt) ops.Add((5, new[] { (byte)Math.Clamp(mt.GetValue<int>() / 10, 1, 255) }));
             int previo = modos[i];
             bool rt = n["rt"]?.GetValue<bool>() ?? (previo & 128) != 0;
+            var ops = new List<(int sub, byte[] d)>();
+            if (n["actuacion"] is { } ac) ops.Add((0, U16(ac.GetValue<double>(), 0.1, 3.4, f)));
+            if (n["liberacion"] is { } li) ops.Add((1, U16(li.GetValue<double>(), 0.1, 3.4, f)));
+            if (n["muertaAbajo"] is { } ma) ops.Add((6, U16(ma.GetValue<double>(), 0, 1, f)));
+            if (rt && n["rtPresion"] is { } rp) ops.Add((2, U16(rp.GetValue<double>(), 0.005, 2.5, f)));
+            if (rt && n["rtLiberacion"] is { } rl) ops.Add((3, U16(rl.GetValue<double>(), 0.005, 2.5, f)));
+            if (n["dks"]?["recorrido"] is { } dr) ops.Add((4, U16(dr.GetValue<double>(), 0.1, 3.4, f)));
+            if (n["dks"]?["filas"] is JsonArray fs) ops.Add((8, fs.Select(x => (byte)x!.GetValue<int>()).Take(4).Concat(new byte[4]).Take(4).ToArray()));
+            if (n["modtapMs"] is { } mt) ops.Add((5, new[] { (byte)Math.Clamp(mt.GetValue<int>() / 10, 1, 255) }));
+            if (n["muertaArriba"] is { } mr) ops.Add((251, new[] { (byte)Math.Round(Math.Clamp(mr.GetValue<double>(), 0, 1) * f) }));
             int baseModo = n["modo"] is { } mo ? ModoNum(mo.GetValue<string>()) : previo & 127;
             int nuevo = baseModo | (rt ? 128 : 0);
             if (n["snaptapPareja"] is { } sp && baseModo == 7)
             {
                 int j = sp.GetValue<int>();
                 if (j < 0 || j >= N || j == i) throw new InvalidOperationException("Pareja de SnapTap inválida");
-                Simple(t, 7, i, false, (byte)nuevo);
-                Simple(t, 7, j, false, (byte)(7 | (modos[j] & 128)));
-                Simple(t, 9, i, false, (byte)j);
-                Simple(t, 9, j, ops.Count == 0, (byte)i);
-                modos[i] = (byte)nuevo; modos[j] = (byte)(7 | (modos[j] & 128));
+                byte otro = (byte)(7 | (modos[j] & 128));
+                res.Add(PaqueteSimple(7, i, false, new[] { (byte)nuevo }));
+                res.Add(PaqueteSimple(7, j, false, new[] { otro }));
+                res.Add(PaqueteSimple(9, i, false, new[] { (byte)j }));
+                res.Add(PaqueteSimple(9, j, ops.Count == 0, new[] { (byte)i }));
+                modos[i] = (byte)nuevo; modos[j] = otro;
             }
             else if (nuevo != previo)
             {
-                Simple(t, 7, i, ops.Count == 0, (byte)nuevo);
+                res.Add(PaqueteSimple(7, i, ops.Count == 0, new[] { (byte)nuevo }));
                 modos[i] = (byte)nuevo;
             }
-            for (int k = 0; k < ops.Count; k++) Simple(t, ops[k].sub, i, k == ops.Count - 1, ops[k].d);
+            for (int k = 0; k < ops.Count; k++) res.Add(PaqueteSimple(ops[k].sub, i, k == ops.Count - 1, ops[k].d));
+        }
+        return res;
+    }
+
+    static void Poner(Teclado t, JsonNode? a)
+    {
+        int f = Factor(t);
+        if (a?["teclas"] is not JsonArray) throw new InvalidOperationException("Faltan teclas");
+        Respaldo.Automatico(t);
+        foreach (var pkt in Plan(a, Sub(t, 7, 2), f))
+        {
+            if (!t.Enviar(pkt)) throw new InvalidOperationException("No se pudo ajustar la tecla");
+            Thread.Sleep(8);
         }
         Thread.Sleep(120);
     }

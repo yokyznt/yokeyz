@@ -163,7 +163,9 @@ button { cursor: pointer; }
 .sg-sombra-pildora { position: absolute; left: 0; top: 4px; bottom: 4px; width: 100px; border-radius: 99px; z-index: 1; pointer-events: none; box-shadow: var(--sg-pildora-sombra); transform-origin: 0 50%; will-change: transform; }
 .sg-control.compacto .sg-opcion, .sg-control.compacto .sg-tinta span { padding: 0 .45rem; font-size: 12.5px; }
 
-.color { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.color { display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap; }
+.color-actual { display: flex; align-items: center; gap: 8px; }
+.color-muestras { display: flex; align-items: center; gap: 7px; }
 .muestra { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--borde-2); background: var(--c); padding: 0; transition: transform .2s var(--resorte); }
 .muestra:hover { transform: scale(1.1); }
 .muestra[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--tx); }

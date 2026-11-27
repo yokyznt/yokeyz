@@ -94,8 +94,22 @@
   function segmentado(opciones, actual, alCambiar, compacto) {
     const c = h('div', { class: 'sg-control' + (compacto ? ' compacto' : ''), role: 'tablist' },
       opciones.map((t, i) => h('button', { class: 'sg-opcion', type: 'button', role: 'tab', 'aria-selected': i === actual ? 'true' : 'false' }, t)));
-    requestAnimationFrame(() => { c._sg = Segmentos(c, { cambia: alCambiar }); });
-    c.elegir = i => { if (c._sg) c._sg.elige(i); };
+    let intentos = 0;
+    const crear = () => {
+      if (c._sg) return;
+      if ((!c.isConnected || !c.clientWidth) && intentos++ < 120) return requestAnimationFrame(crear);
+      c._sg = Segmentos(c, { cambia: alCambiar });
+      if (window.ResizeObserver) {
+        let ancho = c.clientWidth, cuadro = 0;
+        new ResizeObserver(() => {
+          if (c.clientWidth === ancho || cuadro) return;
+          ancho = c.clientWidth;
+          cuadro = requestAnimationFrame(() => { cuadro = 0; dispatchEvent(new Event('resize')); });
+        }).observe(c);
+      }
+    };
+    requestAnimationFrame(crear);
+    c.elegir = i => { if (c._sg && c._sg.actual() !== i) c._sg.elige(i); };
     return c;
   }
 
@@ -117,7 +131,7 @@
     inp.addEventListener('input', () => poner(inp.value, false));
     inp.addEventListener('change', () => poner(inp.value, true));
     hex.addEventListener('change', () => { let v = hex.value.trim(); if (!v.startsWith('#')) v = '#' + v; poner(v, true); });
-    const el = h('div', { class: 'color' }, sel, hex, h('span', { class: 'color-sep' }), ms);
+    const el = h('div', { class: 'color' }, h('div', { class: 'color-actual' }, sel, hex), ms.length ? h('div', { class: 'color-muestras' }, ms) : null);
     el.poner = c => poner(c, false);
     el.valor = () => actual;
     return el;
@@ -189,7 +203,7 @@
     conectado = si;
     const c = $('#conexion');
     c.innerHTML = '';
-    c.append(h('span', { class: 'punto ' + (si ? 'si' : 'no') }), h('span', {}, si ? (yk.real ? 'R85HE conectado' : 'Modo demostración') : 'Sin teclado'));
+    c.append(h('span', { class: 'punto ' + (si ? 'si' : 'no') }), h('span', {}, si ? (yk.real ? 'R85HE conectado' : 'Demostración') : 'Sin teclado'));
   }
 
   async function iniciar() {

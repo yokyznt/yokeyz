@@ -129,7 +129,7 @@
   })();
 
   function textoAColumnas(texto) {
-    const limpio = String(texto == null ? '' : texto).replace(/ñ/g, 'Ñ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/N\u0303/g, 'Ñ');
+    const limpio = String(texto == null ? '' : texto).replace(/[ñÑ]/g, '\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\u0001/g, 'Ñ');
     const columnas = [];
     for (const ch of limpio) {
       const g = FUENTE[ch] || FUENTE[' '];
@@ -323,8 +323,87 @@
         const v = cobertura(columnas, t.x / esc + desplazamiento, (t.x + t.w) / esc + desplazamiento, fila);
         return mezclarRgb(deHex(p.fondo), deHex(p.color), v);
       }
+    },
+    wasd: {
+      nombre: 'Pulso desde WASD',
+      params: [P.color('#00e5ff', 'color', 'Ondas'), P.color('#ffffff', 'resaltar', 'Teclas WASD'), P.color('#000000', 'fondo', 'Fondo'), P.ancho(1, 0.5, 3), P.velocidad],
+      color: (t, u, p, ctx) => {
+        const fuentes = teclasWasd(ctx);
+        const a = Math.max(0.3, p.ancho);
+        const alcance = ctx.ancho * 0.75;
+        let v = 0;
+        fuentes.forEach((o, k) => {
+          const f = fr(u + k / fuentes.length);
+          const r = f * alcance;
+          const d = Math.hypot(t.cx - o.cx, t.cy - o.cy);
+          const w = Math.max(0, 1 - Math.abs(d - r) / a) * Math.pow(1 - f, 1.3);
+          if (w > v) v = w;
+        });
+        let c = mezclarRgb(deHex(p.fondo), deHex(p.color), v * v * (3 - 2 * v));
+        const propia = fuentes.indexOf(ctx.porIndice[t.i]);
+        if (propia >= 0) c = mezclarRgb(c, deHex(p.resaltar), 0.55 + 0.45 * Math.pow(1 - fr(u + propia / fuentes.length), 3));
+        return c;
+      }
+    },
+    vida: {
+      nombre: 'Barra de vida',
+      params: [P.color('#2fe06a', 'lleno', 'Vida llena'), P.color('#ff2020', 'bajo', 'Vida baja'), P.color('#000000', 'fondo', 'Fondo'), { id: 'modo', nombre: 'Modo', tipo: 'opcion', def: 'llenar', opciones: [['llenar', 'Se llena'], ['vaciar', 'Se vacía']] }, P.velocidad],
+      color: (t, u, p, ctx) => {
+        const f = fr(u);
+        const a = deHex(p.lleno), b = deHex(p.bajo);
+        const pico = c => Math.max(1, c[0], c[1], c[2]);
+        const tono = k => { const m = mezclarRgb(a, b, k); return escalarRgb(m, (pico(a) + (pico(b) - pico(a)) * k) / pico(m)); };
+        let nivel, c, encendido = true;
+        if (p.modo === 'vaciar') {
+          nivel = 1 - f;
+          c = tono(1 - nivel);
+          if (nivel < 0.25) encendido = Math.floor(f * 32) % 2 === 0;
+        } else {
+          nivel = f < 0.72 ? suave(f / 0.72 / 2) : 1;
+          c = tono(limitar(t.cx / ctx.ancho, 0, 1));
+          if (f >= 0.72) encendido = Math.floor((f - 0.72) / 0.056) % 2 === 0;
+        }
+        const borde = nivel * ctx.ancho;
+        const v = limitar((borde - t.x) / t.w, 0, 1);
+        return mezclarRgb(deHex(p.fondo), c, encendido ? v : v * 0.12);
+      }
+    },
+    reloj: {
+      nombre: 'Reloj de arena',
+      params: [P.color('#ffb020', 'color', 'Arena'), P.color('#1c2a3a', 'cristal', 'Cristal'), P.color('#ff2020', 'alerta', 'Alerta final'), P.color('#000000', 'fondo', 'Fondo')],
+      color: (t, u, p, ctx) => {
+        const f = fr(u);
+        const fila = limitar(Math.floor(t.cy / ctx.alto * 6), 0, 5);
+        const dx = Math.abs(t.cx - ctx.ancho / 2);
+        const fondo = deHex(p.fondo);
+        let arena = deHex(p.color);
+        if (f > 0.88 && Math.floor((f - 0.88) / 0.03) % 2 === 0) arena = deHex(p.alerta);
+        if (fila === 0) {
+          const v = limitar((ctx.ancho / 2 * (1 - f) - dx) / t.w + 0.5, 0, 1);
+          return mezclarRgb(fondo, arena, v);
+        }
+        const mitad = [0, 7.2, 4.4, 0.9, 4.4, 7.2][fila];
+        if (dx > mitad + 0.5) return dx < mitad + 1.6 ? mezclarRgb(fondo, deHex(p.cristal), 1) : fondo;
+        let nivel;
+        if (fila === 1) nivel = limitar((1 - f) * 2 - 1, 0, 1);
+        else if (fila === 2) nivel = limitar((1 - f) * 2, 0, 1);
+        else if (fila === 5) nivel = limitar(f * 2, 0, 1);
+        else if (fila === 4) nivel = limitar(f * 2 - 1, 0, 1);
+        else return f < 0.985 ? mezclarRgb(fondo, arena, 0.55 + 0.45 * azar(Math.floor(u * 24), t.i)) : fondo;
+        const v = limitar((mitad * nivel - dx) / t.w + 0.5, 0, 1);
+        return mezclarRgb(fondo, arena, v);
+      }
     }
   };
+
+  const cacheWasd = new WeakMap();
+  function teclasWasd(ctx) {
+    if (cacheWasd.has(ctx)) return cacheWasd.get(ctx);
+    const lista = ['W', 'A', 'S', 'D'].map((n, k) => ctx.teclas.find(t => t.n.toUpperCase() === n) || ctx.porIndice[[14, 9, 15, 21][k]]).filter(Boolean);
+    const salida = lista.length ? lista : [{ cx: ctx.ancho * 0.18, cy: ctx.alto * 0.6 }];
+    cacheWasd.set(ctx, salida);
+    return salida;
+  }
 
   function caida(t, u, p, ctx, cabezaClara) {
     const estela = Math.max(0.5, p.estela);

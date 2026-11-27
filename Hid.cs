@@ -82,12 +82,13 @@ sealed class Teclado : IDisposable
         var pkt = Armar(datos, suma);
         return Bajo(() =>
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 6; i++)
             {
                 if (!EnviarCrudo(pkt)) return null;
                 Thread.Sleep(Retraso + i * 15);
                 var r = LeerCrudo();
                 if (r == null) continue;
+                if (!eco && r.AsSpan().SequenceEqual(pkt)) continue;
                 if (!eco || r[0] == pkt[0]) return r;
             }
             return null;
