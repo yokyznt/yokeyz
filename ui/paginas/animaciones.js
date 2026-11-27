@@ -220,7 +220,28 @@
       let puesto = false, canal = CANALES.includes(leerLocal('yk-anim-canal2', 'color')) ? leerLocal('yk-anim-canal2', 'color') : 'color', enviarT = 0;
       async function enviar() {
         const a = Anim.ajustarALimites({ nombre: nombreSel(), retrasoMs: retrasoSel(), cuadros: cuadrosSel() }, limites);
-        await App.llamar('vivo.animacion', { activo: true, cuadros: a.cuadros, retrasoMs: a.retrasoMs, canal: canal === 'color' ? 'color' : 'barras', estilo: canal === 'color' ? 0 : Number(canal.slice(-1)) });
+        const r = await App.llamar('vivo.animacion', { activo: true, cuadros: a.cuadros, retrasoMs: a.retrasoMs, canal: canal === 'color' ? 'color' : 'barras', estilo: canal === 'color' ? 0 : Number(canal.slice(-1)) });
+        espejo = r && r.canal === 'color' && Array.isArray(r.colores) && r.colores.length ? { colores: r.colores, retraso: r.retrasoMs || a.retrasoMs, t0: performance.now() } : null;
+        pintarEspejo();
+      }
+      let espejo = null, espejoRaf = 0;
+      const muestraEspejo = h('span', { class: 'an-espejo-c' });
+      const espejoCaja = h('div', { class: 'an-espejo', hidden: true }, muestraEspejo, h('span', {}, 'Así lo ve tu teclado'));
+      const mezclaHex = (a, b, u) => { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); const m = s => Math.round(((x >> s) & 255) * (1 - u) + ((y >> s) & 255) * u); return 'rgb(' + m(16) + ',' + m(8) + ',' + m(0) + ')'; };
+      function pintarEspejo() {
+        cancelAnimationFrame(espejoRaf);
+        espejoCaja.hidden = !(puesto && espejo);
+        if (!puesto || !espejo) return;
+        const paso = () => {
+          if (!puesto || !espejo) return;
+          const pos = (performance.now() - espejo.t0) / espejo.retraso, n = espejo.colores.length;
+          const k = Math.floor(pos) % n, u = pos - Math.floor(pos);
+          const col = mezclaHex(espejo.colores[k], espejo.colores[(k + 1) % n], u);
+          muestraEspejo.style.background = col;
+          muestraEspejo.style.boxShadow = '0 0 18px ' + col;
+          espejoRaf = requestAnimationFrame(paso);
+        };
+        espejoRaf = requestAnimationFrame(paso);
       }
       function actualizarTeclado() {
         if (!puesto) return;
@@ -230,7 +251,7 @@
       async function quitar() {
         clearTimeout(enviarT);
         if (!puesto) return;
-        puesto = false; pintarPoner();
+        puesto = false; pintarPoner(); pintarEspejo();
         await App.llamar('vivo.animacion', { activo: false }).catch(() => { });
       }
 
@@ -393,7 +414,7 @@
         if (puesto) return quitar();
         botonPoner.disabled = true;
         try { await enviar(); puesto = true; } catch (e) { }
-        finally { botonPoner.disabled = false; pintarPoner(); }
+        finally { botonPoner.disabled = false; pintarPoner(); pintarEspejo(); }
       }
       const canalSel = h('select', { class: 'campo an-canal-sel' }, [['color', 'Un color'], ['barras0', 'Barras hacia arriba'], ['barras1', 'Barras desde el centro'], ['barras2', 'Barras desde la izquierda']].map(([v, n]) => h('option', { value: v, selected: v === canal }, n)));
       canalSel.addEventListener('change', () => {
@@ -596,7 +617,7 @@
           h('div', { class: 'heroe an-heroe' },
             h('div', { class: 'an-cabeza' }, h('div', { class: 'an-nombre' }, titulo, meta, chipPuesto), h('div', { class: 'an-secundarias' }, botonEditar, botonFijar)),
             tk,
-            h('div', { class: 'an-pie' }, botonPoner, canalSel, h('p', { class: 'an-nota' }, 'Tu teclado no puede dibujarla tecla por tecla: la sigue con un color o con barras. Prueba cuál llena mejor el tuyo. Solo con Yokeyz abierto.'))),
+            h('div', { class: 'an-pie' }, botonPoner, canalSel, espejoCaja, h('p', { class: 'an-nota' }, 'Tu teclado no puede pintarla tecla por tecla. Un color: todo el teclado sigue los colores que pasan por el centro. Barras: usa los colores arcoíris fijos del teclado. Solo con Yokeyz abierto.'))),
           editor,
           ajustes)));
 

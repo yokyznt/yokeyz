@@ -238,9 +238,9 @@ static class Prueba
         var antes = P(0x87)[..8];
         var archivo = Environment.GetEnvironmentVariable("YK_ANIM") ?? throw new InvalidOperationException("Falta YK_ANIM");
         var nodo = JsonNode.Parse(File.ReadAllText(archivo))!;
-        var r = m["vivo.animacion"](JsonNode.Parse("{\"activo\":true,\"retrasoMs\":60,\"cuadros\":" + nodo["cuadros"]!.ToJsonString() + "}"));
+        var r = m["vivo.animacion"](JsonNode.Parse("{\"activo\":true,\"canal\":\"color\",\"retrasoMs\":60,\"cuadros\":" + nodo["cuadros"]!.ToJsonString() + "}"));
         var durante = P(0x87)[..8];
-        Thread.Sleep(3000);
+        Thread.Sleep(6000);
         m["vivo.animacion"](JsonNode.Parse("{\"activo\":false}"));
         var despues = P(0x87)[..8];
         Ok("10 vivo.animacion " + JsonSerializer.Serialize(r), durante[1] == 21 || durante[1] == 22, H(durante));

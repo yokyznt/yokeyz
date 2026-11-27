@@ -45,7 +45,8 @@ static class EnVivo
             var cuadros = a?["cuadros"]?.AsArray().Select(x => x!.AsArray().Select(y => y?.GetValue<string>() ?? "#000000").ToArray()).ToList() ?? throw new InvalidOperationException("Faltan cuadros");
             if (cuadros.Count == 0) throw new InvalidOperationException("La animación no tiene cuadros");
             int retraso = Math.Clamp(a?["retrasoMs"]?.GetValue<int>() ?? 80, 20, 5000);
-            return new { canal = IniciarAnimacion(cuadros, retraso, a?["canal"]?.GetValue<string>() ?? "auto", Math.Clamp(a?["estilo"]?.GetValue<int>() ?? 0, 0, 2)) };
+            var canal = IniciarAnimacion(cuadros, retraso, a?["canal"]?.GetValue<string>() ?? "auto", Math.Clamp(a?["estilo"]?.GetValue<int>() ?? 0, 0, 2));
+            return new { canal, colores = ultimosColores.Select(c => $"#{c.r:x2}{c.g:x2}{c.b:x2}").ToArray(), retrasoMs = retraso };
         };
         m["vivo.estado"] = _ => new { musica = actual == "musica", pantalla = actual == "pantalla", animacion = actual == "animacion", ganancia, zona };
     }
@@ -359,16 +360,80 @@ static class EnVivo
         return v;
     }
 
-    public static (int r, int g, int b) Promedio((int r, int g, int b)[] f, bool[] usados)
+    static List<(int r, int g, int b)> ultimosColores = new();
+    static (double x, double y)[]? posiciones;
+
+    static (double x, double y)[] Posiciones()
     {
-        double sr = 0, sg = 0, sb = 0; int n = 0;
-        for (int i = 0; i < f.Length; i++)
+        if (posiciones != null) return posiciones;
+        var p = new (double x, double y)[Luces.Posiciones];
+        for (int i = 0; i < p.Length; i++) p[i] = (-1, -1);
+        try
         {
-            if (!usados[i]) continue;
-            sr += f[i].r; sg += f[i].g; sb += f[i].b; n++;
+            var ruta = Path.Combine(AppContext.BaseDirectory, "ui", "data", "r85he.json");
+            var d = JsonNode.Parse(File.ReadAllText(ruta))!;
+            double ancho = d["ancho"]!.GetValue<double>(), alto = d["alto"]!.GetValue<double>();
+            foreach (var t in d["teclas"]!.AsArray())
+            {
+                int i = t!["i"]!.GetValue<int>();
+                if (i < 0 || i >= p.Length) continue;
+                p[i] = ((t["x"]!.GetValue<double>() + t["w"]!.GetValue<double>() / 2) / ancho, (t["y"]!.GetValue<double>() + t["h"]!.GetValue<double>() / 2) / alto);
+            }
         }
-        if (n == 0) return (0, 0, 0);
-        return ((int)(sr / n), (int)(sg / n), (int)(sb / n));
+        catch { }
+        return posiciones = p;
+    }
+
+    public static List<(int r, int g, int b)> ColoresUnicos(List<(int r, int g, int b)[]> cuadros, bool[] usados)
+    {
+        var pos = Posiciones();
+        int n = cuadros[0].Length;
+        double cobertura = 0;
+        foreach (var f in cuadros)
+        {
+            int lit = 0, total = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (pos[i].x < 0) continue;
+                total++;
+                if (Math.Max(f[i].r, Math.Max(f[i].g, f[i].b)) > 60) lit++;
+            }
+            cobertura += total > 0 ? lit / (double)total : 0;
+        }
+        cobertura /= cuadros.Count;
+        bool disperso = cobertura < 0.35;
+        var crudos = new List<(double r, double g, double b)>();
+        foreach (var f in cuadros)
+        {
+            double sr = 0, sg = 0, sb = 0, w = 0, pico = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (pos[i].x < 0) continue;
+                var (r, g, b) = f[i];
+                double v = Math.Max(r, Math.Max(g, b)) / 255.0;
+                pico = Math.Max(pico, v);
+                double k;
+                if (disperso) k = Math.Pow(v, 4);
+                else
+                {
+                    double dx = (pos[i].x - 0.5) / 0.07, dy = (pos[i].y - 0.55) / 0.18;
+                    k = Math.Exp(-(dx * dx + dy * dy));
+                }
+                sr += r * k; sg += g * k; sb += b * k; w += k;
+            }
+            if (w <= 1e-9) { crudos.Add((0, 0, 0)); continue; }
+            var c = (r: sr / w, g: sg / w, b: sb / w);
+            if (disperso)
+            {
+                double m = Math.Max(c.r, Math.Max(c.g, c.b));
+                double f2 = m > 0 ? pico * 255 / m : 0;
+                c = (c.r * f2, c.g * f2, c.b * f2);
+            }
+            crudos.Add(c);
+        }
+        double maximo = crudos.Max(c => Math.Max(c.r, Math.Max(c.g, c.b)));
+        double escala = maximo > 1 ? 255 / maximo : 1;
+        return crudos.Select(c => ((int)Math.Min(255, c.r * escala), (int)Math.Min(255, c.g * escala), (int)Math.Min(255, c.b * escala))).ToList();
     }
 
     static string IniciarAnimacion(List<string[]> crudos, int retraso, string forzar, int estilo)
@@ -386,7 +451,8 @@ static class EnVivo
         actual = "animacion";
         var c = new CancellationTokenSource();
         corte = c;
-        var colores = cuadros.Select(f => Promedio(f, usados)).ToList();
+        var colores = ColoresUnicos(cuadros, usados);
+        ultimosColores = colores;
         var alturas = cuadros.Select(f => Alturas(f, usados)).ToList();
         new Thread(() =>
         {
