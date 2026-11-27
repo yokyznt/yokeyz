@@ -1,0 +1,216 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace YokisKeys;
+
+sealed class Ventana : Form
+{
+    public static readonly string Carpeta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "YokisKeys");
+    readonly WebView2 web = new() { Dock = DockStyle.Fill };
+    readonly Dictionary<string, Func<JsonNode?, object?>> metodos = new();
+    readonly System.Windows.Forms.Timer reloj = new() { Interval = 2000 };
+    readonly string[] args;
+    readonly bool dev;
+    Teclado? teclado;
+    bool listo, conectadoAvisado;
+    int perfil = -1;
+
+    public static Func<int, double> ProfundidadMm = c => c / 100.0;
+
+    public Ventana(string[] args)
+    {
+        this.args = args;
+        dev = args.Contains("--dev");
+        Text = "YokisKeys";
+        try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch { }
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleDimensions = new SizeF(96, 96);
+        ClientSize = new Size(1280, 820);
+        MinimumSize = new Size(1000, 700);
+        BackColor = Color.FromArgb(10, 10, 10);
+        web.DefaultBackgroundColor = BackColor;
+        StartPosition = FormStartPosition.CenterScreen;
+        int ia = Array.IndexOf(args, "--at");
+        if (ia >= 0 && ia + 1 < args.Length)
+        {
+            var p = args[ia + 1].Split(',');
+            StartPosition = FormStartPosition.Manual;
+            Location = new Point(int.Parse(p[0]), int.Parse(p[1]));
+        }
+        Controls.Add(web);
+        Registrar();
+        reloj.Tick += (_, _) => Vigilar();
+        Load += async (_, _) => await Iniciar();
+    }
+
+    protected override bool ShowWithoutActivation => args.Contains("--pasivo");
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        int on = 1;
+        DwmSetWindowAttribute(Handle, 20, ref on, 4);
+    }
+
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
+
+    Teclado? Actual() => teclado;
+
+    void Registrar()
+    {
+        metodos["datos.leer"] = a =>
+        {
+            var f = ArchivoDatos(a?["nombre"]?.GetValue<string>());
+            return File.Exists(f) ? JsonNode.Parse(File.ReadAllText(f)) : null;
+        };
+        metodos["datos.guardar"] = a =>
+        {
+            var f = ArchivoDatos(a?["nombre"]?.GetValue<string>());
+            Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+            var tmp = f + ".tmp";
+            File.WriteAllText(tmp, a?["valor"]?.ToJsonString() ?? "null");
+            File.Move(tmp, f, true);
+            return new { };
+        };
+        metodos["ventana.tema"] = a =>
+        {
+            bool oscuro = a?["tema"]?.GetValue<string>() != "claro";
+            BeginInvoke(() =>
+            {
+                int on = oscuro ? 1 : 0;
+                DwmSetWindowAttribute(Handle, 20, ref on, 4);
+                BackColor = oscuro ? Color.FromArgb(10, 10, 10) : Color.FromArgb(238, 238, 238);
+            });
+            return new { };
+        };
+        Modulos.Registrar(metodos, Actual);
+    }
+
+    static string ArchivoDatos(string? nombre)
+    {
+        if (string.IsNullOrWhiteSpace(nombre) || nombre.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || nombre.Contains(".."))
+            throw new InvalidOperationException("Nombre de datos inválido");
+        return Path.Combine(Carpeta, "datos", nombre + ".json");
+    }
+
+    async Task Iniciar()
+    {
+        var udf = Path.Combine(Carpeta, args.Contains("--prueba") ? "WebView2-prueba" : "WebView2");
+        var env = await CoreWebView2Environment.CreateAsync(null, udf);
+        await web.EnsureCoreWebView2Async(env);
+        var c = web.CoreWebView2;
+        c.Settings.AreDevToolsEnabled = dev;
+        c.Settings.AreDefaultContextMenusEnabled = dev;
+        c.Settings.IsStatusBarEnabled = false;
+        c.Settings.IsZoomControlEnabled = false;
+        c.Settings.AreBrowserAcceleratorKeysEnabled = dev;
+        c.Settings.IsPinchZoomEnabled = false;
+        c.SetVirtualHostNameToFolderMapping("yokiskeys.local", Path.Combine(AppContext.BaseDirectory, "ui"), CoreWebView2HostResourceAccessKind.Allow);
+        c.WebMessageReceived += (_, e) => Recibir(e.WebMessageAsJson);
+        c.NewWindowRequested += (_, e) => e.Handled = true;
+        c.NavigationCompleted += (_, _) => { listo = true; conectadoAvisado = false; Vigilar(); };
+        c.Navigate("https://yokiskeys.local/index.html");
+        reloj.Start();
+    }
+
+    bool vigilando;
+
+    void Vigilar()
+    {
+        if (vigilando) return;
+        vigilando = true;
+        var actual = teclado;
+        Task.Run(() =>
+        {
+            Teclado? nuevo = null;
+            bool perdido = false;
+            if (actual == null) nuevo = Teclado.Abrir();
+            else if (actual.Pedir(new byte[] { 0x84 }) == null) perdido = true;
+            BeginInvoke(() =>
+            {
+                vigilando = false;
+                if (nuevo != null && teclado == null)
+                {
+                    teclado = nuevo;
+                    nuevo.Evento += EventoTeclado;
+                    conectadoAvisado = false;
+                }
+                else nuevo?.Dispose();
+                if (perdido && teclado == actual) Soltar();
+                if (listo && !conectadoAvisado)
+                {
+                    conectadoAvisado = true;
+                    Emitir("conexion", new { conectado = teclado != null });
+                }
+            });
+        });
+    }
+
+    void Soltar()
+    {
+        try { teclado?.Dispose(); } catch { }
+        teclado = null;
+        conectadoAvisado = false;
+    }
+
+    void EventoTeclado(byte[] b)
+    {
+        if (b.Length < 3 || b[0] != 0x05) return;
+        switch (b[1])
+        {
+            case 0x01: perfil = b[2]; Emitir("perfil", new { n = (int)b[2] }); break;
+            case 0x04: Emitir("luces", new { campo = "modo", valor = (int)b[2] }); break;
+            case 0x05: Emitir("luces", new { campo = "velocidad", valor = (int)b[2] }); break;
+            case 0x06: Emitir("luces", new { campo = "brillo", valor = (int)b[2] }); break;
+            case 0x07: Emitir("luces", new { campo = "color", valor = (int)b[2] }); break;
+            case 0x0F: Emitir("guardando", new { activo = b[2] == 1 }); break;
+            case 0x1B when b.Length >= 5: Emitir("profundidad", new { i = (int)b[4], mm = ProfundidadMm(b[2] | b[3] << 8) }); break;
+        }
+    }
+
+    void Emitir(string evento, object datos)
+    {
+        var json = JsonSerializer.Serialize(new { evento, datos });
+        if (IsDisposed || !IsHandleCreated) return;
+        BeginInvoke(() => { if (listo) web.CoreWebView2?.PostWebMessageAsJson(json); });
+    }
+
+    void Recibir(string json)
+    {
+        JsonNode? n;
+        try { n = JsonNode.Parse(json); } catch { return; }
+        var id = n?["id"]?.ToJsonString() ?? "null";
+        var metodo = n?["metodo"]?.GetValue<string>() ?? "";
+        var a = n?["args"];
+        _ = Task.Run(() =>
+        {
+            string res;
+            try
+            {
+                if (!metodos.TryGetValue(metodo, out var f)) throw new InvalidOperationException("Función no disponible: " + metodo);
+                if (metodo != "estado" && !metodo.StartsWith("datos.") && !metodo.StartsWith("ventana.") && !metodo.StartsWith("respaldo.lista") && teclado == null)
+                    throw new InvalidOperationException("Conecta el teclado");
+                var datos = f(a?.DeepClone());
+                res = "{\"id\":" + id + ",\"ok\":true,\"datos\":" + JsonSerializer.Serialize(datos) + "}";
+            }
+            catch (Exception ex)
+            {
+                var msg = ex is InvalidOperationException ? ex.Message : "Error: " + ex.Message;
+                if (ex is IOException || ex is ObjectDisposedException) BeginInvoke(Soltar);
+                res = "{\"id\":" + id + ",\"ok\":false,\"error\":" + JsonSerializer.Serialize(msg) + "}";
+            }
+            if (!IsDisposed) BeginInvoke(() => web.CoreWebView2?.PostWebMessageAsJson(res));
+        });
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        reloj.Stop();
+        try { Modulos.Cerrar(); } catch { }
+        Soltar();
+        base.OnFormClosing(e);
+    }
+}

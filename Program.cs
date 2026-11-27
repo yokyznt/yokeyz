@@ -1,16 +1,31 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace YokisKeys;
 
 static class Program
 {
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+
     [STAThread]
     static int Main(string[] args)
     {
         int ip = Array.IndexOf(args, "--sonda");
         if (ip >= 0) return Sonda.Correr(ip + 1 < args.Length ? args[ip + 1] : "sonda.json");
+        using var unico = new Mutex(true, args.Contains("--prueba") ? "YokisKeys.Prueba" : "YokisKeys.Unico", out bool nuevo);
+        if (!nuevo)
+        {
+            foreach (var p in System.Diagnostics.Process.GetProcessesByName("YokisKeys"))
+            {
+                if (p.Id == Environment.ProcessId || p.MainWindowHandle == IntPtr.Zero) continue;
+                ShowWindow(p.MainWindowHandle, 9);
+                SetForegroundWindow(p.MainWindowHandle);
+            }
+            return 0;
+        }
         ApplicationConfiguration.Initialize();
-        Application.Run(new Form { Text = "YokisKeys" });
+        Application.Run(new Ventana(args));
         return 0;
     }
 }
