@@ -45,7 +45,7 @@ static class EnVivo
             var cuadros = a?["cuadros"]?.AsArray().Select(x => x!.AsArray().Select(y => y?.GetValue<string>() ?? "#000000").ToArray()).ToList() ?? throw new InvalidOperationException("Faltan cuadros");
             if (cuadros.Count == 0) throw new InvalidOperationException("La animación no tiene cuadros");
             int retraso = Math.Clamp(a?["retrasoMs"]?.GetValue<int>() ?? 80, 20, 5000);
-            return new { canal = IniciarAnimacion(cuadros, retraso, a?["canal"]?.GetValue<string>() ?? "auto") };
+            return new { canal = IniciarAnimacion(cuadros, retraso, a?["canal"]?.GetValue<string>() ?? "auto", Math.Clamp(a?["estilo"]?.GetValue<int>() ?? 0, 0, 2)) };
         };
         m["vivo.estado"] = _ => new { musica = actual == "musica", pantalla = actual == "pantalla", animacion = actual == "animacion", ganancia, zona };
     }
@@ -371,7 +371,7 @@ static class EnVivo
         return ((int)(sr / n), (int)(sg / n), (int)(sb / n));
     }
 
-    static string IniciarAnimacion(List<string[]> crudos, int retraso, string forzar)
+    static string IniciarAnimacion(List<string[]> crudos, int retraso, string forzar, int estilo)
     {
         if (actual != "") DetenerSinRestaurar();
         var t = T();
@@ -382,7 +382,7 @@ static class EnVivo
         var p = Luces.LeerCrudo(t, 0x87);
         int brillo = Math.Max(p.brillo, 1);
         if (canal == "color") Luces.Escribir(t, 0x07, 21, p.vel, brillo, 0, 0, 0, 0);
-        else Luces.Escribir(t, 0x07, 22, p.vel, brillo, 0, 255, 255, 255);
+        else Luces.Escribir(t, 0x07, 22, p.vel, brillo, estilo << 4, 255, 255, 255);
         actual = "animacion";
         var c = new CancellationTokenSource();
         corte = c;

@@ -68,7 +68,7 @@
     }
     if (p.tipo === 'opcion') {
       const i = Math.max(0, p.opciones.findIndex(o => o[0] === valor));
-      return h('div', { class: 'control' }, h('div', { class: 'control-cabeza' }, h('span', {}, p.nombre)), App.segmentado(p.opciones.map(o => o[1]), i, k => alCambiar(p.opciones[k][0]), true));
+      return h('div', { class: 'control' + (p.opciones.length > 2 ? ' an-fila-entera' : '') }, h('div', { class: 'control-cabeza' }, h('span', {}, p.nombre)), App.segmentado(p.opciones.map(o => o[1]), i, k => alCambiar(p.opciones[k][0]), true));
     }
     if (p.tipo === 'texto') {
       const inp = h('input', { class: 'campo campo-ancho', value: valor || '', maxlength: 40, 'aria-label': p.nombre, spellcheck: 'false' });
@@ -216,10 +216,11 @@
       let guardarT = 0;
       const guardar = () => { clearTimeout(guardarT); guardarT = setTimeout(() => App.llamar('datos.guardar', { nombre: 'animaciones', valor: biblioteca }, { silencio: true }).catch(() => { }), 600); };
 
-      let puesto = false, canal = leerLocal('yk-anim-canal', 'barras') === 'color' ? 'color' : 'barras', enviarT = 0;
+      const CANALES = ['color', 'barras0', 'barras1', 'barras2'];
+      let puesto = false, canal = CANALES.includes(leerLocal('yk-anim-canal2', 'color')) ? leerLocal('yk-anim-canal2', 'color') : 'color', enviarT = 0;
       async function enviar() {
         const a = Anim.ajustarALimites({ nombre: nombreSel(), retrasoMs: retrasoSel(), cuadros: cuadrosSel() }, limites);
-        await App.llamar('vivo.animacion', { activo: true, cuadros: a.cuadros, retrasoMs: a.retrasoMs, canal });
+        await App.llamar('vivo.animacion', { activo: true, cuadros: a.cuadros, retrasoMs: a.retrasoMs, canal: canal === 'color' ? 'color' : 'barras', estilo: canal === 'color' ? 0 : Number(canal.slice(-1)) });
       }
       function actualizarTeclado() {
         if (!puesto) return;
@@ -394,11 +395,11 @@
         try { await enviar(); puesto = true; } catch (e) { }
         finally { botonPoner.disabled = false; pintarPoner(); }
       }
-      const canalSel = App.segmentado(['Barras', 'Un color'], canal === 'color' ? 1 : 0, i => {
-        canal = i ? 'color' : 'barras'; guardarLocal('yk-anim-canal', canal);
+      const canalSel = h('select', { class: 'campo an-canal-sel' }, [['color', 'Un color'], ['barras0', 'Barras hacia arriba'], ['barras1', 'Barras desde el centro'], ['barras2', 'Barras desde la izquierda']].map(([v, n]) => h('option', { value: v, selected: v === canal }, n)));
+      canalSel.addEventListener('change', () => {
+        canal = canalSel.value; guardarLocal('yk-anim-canal2', canal);
         if (puesto) { clearTimeout(enviarT); enviar().catch(() => { }); }
-      }, true);
-      canalSel.classList.add('an-canal');
+      });
       canalSel.setAttribute('aria-label', 'Cómo lo muestra tu teclado');
 
       function dialogoFijar() {
@@ -595,7 +596,7 @@
           h('div', { class: 'heroe an-heroe' },
             h('div', { class: 'an-cabeza' }, h('div', { class: 'an-nombre' }, titulo, meta, chipPuesto), h('div', { class: 'an-secundarias' }, botonEditar, botonFijar)),
             tk,
-            h('div', { class: 'an-pie' }, botonPoner, canalSel, h('p', { class: 'an-nota' }, 'Tu teclado lo muestra como barras de colores o todo de un color, solo con Yokeyz abierto.'))),
+            h('div', { class: 'an-pie' }, botonPoner, canalSel, h('p', { class: 'an-nota' }, 'Tu teclado no puede dibujarla tecla por tecla: la sigue con un color o con barras. Prueba cuál llena mejor el tuyo. Solo con Yokeyz abierto.'))),
           editor,
           ajustes)));
 
