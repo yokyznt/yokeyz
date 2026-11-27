@@ -187,10 +187,14 @@ static class Luces
     {
         if (cuadros.Count < 1) throw new InvalidOperationException("La animación no tiene cuadros");
         if (cuadros.Count > CuadrosMax) throw new InvalidOperationException($"Máximo {CuadrosMax} cuadros");
+        var p0 = LeerCrudo(t, 0x87);
+        int brillo = Math.Clamp(p0.brillo, 1, 4);
+        Escribir(t, 0x07, 25, p0.vel, brillo, 7, p0.r, p0.g, p0.b);
+        Thread.Sleep(300);
         t.Bajo(() =>
         {
             if (!t.Enviar(new byte[] { 0x12, 0, 0, 0 }, Suma.Bit7)) throw new InvalidOperationException("No se pudo iniciar la subida");
-            Thread.Sleep(300);
+            Thread.Sleep(900);
             for (int f = 0; f < cuadros.Count; f++)
             {
                 var d = ABytes(cuadros[f]);
@@ -202,14 +206,14 @@ static class Luces
                     int n = Math.Min(56, d.Length - p * 56);
                     if (n > 0) Array.Copy(d, p * 56, pkt, 8, n);
                     if (!t.Enviar(pkt, Suma.Bit7)) throw new InvalidOperationException("Se cortó la subida");
-                    Thread.Sleep(5);
+                    Thread.Sleep(6);
                 }
+                Thread.Sleep(8);
                 avance?.Invoke((f + 1) / (double)cuadros.Count);
             }
             return true;
         });
-        Thread.Sleep(100);
-        var p0 = LeerCrudo(t, 0x87);
-        Escribir(t, 0x07, 25, p0.vel, p0.brillo, 7, p0.r, p0.g, p0.b);
+        Thread.Sleep(400);
+        Escribir(t, 0x07, 25, p0.vel, brillo, 7, p0.r, p0.g, p0.b);
     }
 }

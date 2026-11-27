@@ -131,6 +131,18 @@ static class Prueba
         }
     }
 
+    static void Prueba9()
+    {
+        var archivo = Environment.GetEnvironmentVariable("YK_ANIM") ?? throw new InvalidOperationException("Falta YK_ANIM");
+        var nodo = JsonNode.Parse(File.ReadAllText(archivo))!;
+        var cuadros = nodo["cuadros"]!.AsArray().Select(c => c!.AsArray().Select(x => x!.GetValue<string>()).ToArray()).ToList();
+        int retraso = nodo["retrasoMs"]?.GetValue<int>() ?? 60;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Luces.SubirAnimacion(t, cuadros, retraso);
+        var r = P(0x87)[..8];
+        Ok("9 animación subida y corriendo", r[1] == 25, H(r) + $" ({cuadros.Count} cuadros, {sw.ElapsedMilliseconds} ms)");
+    }
+
     static string Dif(byte[] a, byte[] b)
     {
         if (a.SequenceEqual(b)) return "";
@@ -288,6 +300,7 @@ static class Prueba
                     case 6: Prueba6(); break;
                     case 7: Prueba7(); break;
                     case 8: Prueba8(respaldo); break;
+                    case 9: Prueba9(); break;
                 }
             }
             catch (Exception e) { fallos++; L($"[EXCEPCION] prueba {p}: {e.GetType().Name} {e.Message}\n{e.StackTrace}"); }
