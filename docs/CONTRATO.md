@@ -1,4 +1,4 @@
-# YokisKeys — contrato compartido
+# Yokeyz — contrato compartido
 
 Programa de escritorio (Windows, .NET 10 WinForms + WebView2) para personalizar al 100 % el teclado **Attack Shark R85HE** (VID 0x3151, PID 0x5029, firmware RongYuan RY5088, id de dispositivo 3123 leído con 0x8F).
 
@@ -19,8 +19,8 @@ Protocolo de referencia: `docs/research/PROTOCOL.md` y el bundle oficial minific
 ## Reglas
 
 - Código sin comentarios. Nombres en español.
-- Toda E/S HID pasa por `Teclado` (tiene mutex global `Global\YokisKeysHid`; los paquetes son de 64 bytes, el reporte 0 lo agrega el transporte).
-- Seguridad del teclado del usuario: ANTES de cualquier escritura, respaldo en `%LOCALAPPDATA%\YokisKeys\respaldos\`. Nunca `SET_RESET`, bootloader (`0x7F`, `0xC5`), `0xEB/0xEC`, ni ids fuera de rango (capa 0-5, macro 0-15, chunk ≤ 9, total ≤ 514 bytes).
+- Toda E/S HID pasa por `Teclado` (tiene mutex global `Global\YokeyzHid`; los paquetes son de 64 bytes, el reporte 0 lo agrega el transporte).
+- Seguridad del teclado del usuario: ANTES de cualquier escritura, respaldo en `%LOCALAPPDATA%\Yokeyz\respaldos\`. Nunca `SET_RESET`, bootloader (`0x7F`, `0xC5`), `0xEB/0xEC`, ni ids fuera de rango (capa 0-5, macro 0-15, chunk ≤ 9, total ≤ 514 bytes).
 - Cada módulo C# expone `public static void Registrar(Dictionary<string, Func<JsonNode?, object?>> m, Func<Teclado?> teclado)`; el puente llama esas funciones en un hilo de fondo. Lanzar `InvalidOperationException("mensaje en español")` para errores que ve el usuario.
 
 ## Puente UI ⇄ C#
@@ -62,7 +62,7 @@ Colores siempre como `"#rrggbb"`. Distancias en milímetros (número). Índices 
 | `respaldo.crear` | `{nombre?}` | `{archivo}` |
 | `respaldo.lista` | — | `[{archivo, fecha}]` |
 | `respaldo.restaurar` | `{archivo}` | `{}` |
-| `datos.leer` | `{nombre}` | valor JSON o null (archivo `%LOCALAPPDATA%\YokisKeys\datos\<nombre>.json`) |
+| `datos.leer` | `{nombre}` | valor JSON o null (archivo `%LOCALAPPDATA%\Yokeyz\datos\<nombre>.json`) |
 | `datos.guardar` | `{nombre, valor}` | `{}` |
 
 ### Eventos

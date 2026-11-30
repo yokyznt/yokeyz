@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace YokisKeys;
+namespace Yokeyz;
 
 enum Suma { Bit7, Bit8, Ninguna }
 
@@ -9,7 +9,7 @@ sealed class Teclado : IDisposable
 {
     public const ushort Vid = 0x3151;
     public static readonly ushort[] Pids = { 0x5029 };
-    static readonly Mutex candado = new(false, @"Global\YokisKeysHid");
+    static readonly Mutex candado = new(false, @"Global\YokeyzHid");
     readonly SafeFileHandle cfg;
     readonly SafeFileHandle? eventos;
     readonly object bloqueo = new();
@@ -82,12 +82,13 @@ sealed class Teclado : IDisposable
         var pkt = Armar(datos, suma);
         return Bajo(() =>
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 6; i++)
             {
                 if (!EnviarCrudo(pkt)) return null;
                 Thread.Sleep(Retraso + i * 15);
                 var r = LeerCrudo();
                 if (r == null) continue;
+                if (!eco && r.AsSpan().SequenceEqual(pkt)) continue;
                 if (!eco || r[0] == pkt[0]) return r;
             }
             return null;

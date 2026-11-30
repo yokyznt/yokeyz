@@ -7,14 +7,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
-    <AssemblyName>YokisKeys</AssemblyName>
-    <RootNamespace>YokisKeys</RootNamespace>
+    <AssemblyName>Yokeyz</AssemblyName>
+    <RootNamespace>Yokeyz</RootNamespace>
     <Version>0.1.0</Version>
+    <ApplicationIcon>icono.ico</ApplicationIcon>
     <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
     <NoWarn>SYSLIB1054;CA1416;CS8618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3485.44" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="tests\**;docs\**;scripts\**" />
