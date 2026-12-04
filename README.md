@@ -8,31 +8,27 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/descargar-v1.1.0-000000?style=for-the-badge&labelColor=d71921" alt="Descargar"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/descargar-v1.2.0-000000?style=for-the-badge&labelColor=d71921" alt="Descargar"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-000000?style=for-the-badge" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/.NET-10-000000?style=for-the-badge" alt=".NET 10">
 </p>
 
 <p align="center">
-  <img src="docs/capturas/inicio-oscuro.png" alt="Inicio de Yokeyz" width="100%">
+  <img src="docs/capturas/escenas-oscuro.png" alt="Luces de Yokeyz" width="100%">
 </p>
 
 ## Qué hace
 
 | | |
 |---|---|
-| **Escenas** | 24 combinaciones de luz listas (Gaming, Calma, Fiesta, Trabajo). Un toque y cambian el teclado y la barra trasera. Guarda las tuyas o pulsa *Sorpréndeme*. |
-| **Luces** | Los 20 efectos del firmware con color, velocidad, brillo y dirección, más la barra de luz trasera. La vista previa imita lo que hace el teclado. |
-| **Pintar** | Un color por tecla con pincel, relleno, gotero y degradados. Cinco imágenes guardadas en el teclado. |
-| **En vivo** | Las luces siguen tu música o el color de tu pantalla. |
-| **Teclas** | Reasigna cualquier tecla en cada capa y en Fn: combinaciones, multimedia, ratón, perfiles, funciones de luz. Graba macros. |
-| **Magnético** | Punto de activación de 0.1 a 3.4 mm, Rapid Trigger, zonas muertas, DKS, Mod-Tap, Toggle y SnapTap por tecla. Profundidad en vivo y calibración. |
-| **Ajustes** | Polling hasta 8000 Hz, antirrebote, reposo y respaldos automáticos antes de cada cambio. |
+| **Luces** | Tres pestañas. *Efectos*: 24 escenas listas (Gaming, Calma, Fiesta, Trabajo) y todos los efectos de tu firmware; un toque y cambian el teclado y la barra trasera, y a un lado ajustas brillo, velocidad, dirección y color. *Pintar*: un color por tecla con pincel, relleno, gotero y degradados. *En vivo*: las luces siguen tu música o tu pantalla. |
+| **Teclas** | *Reasignar*: cualquier tecla en cada capa y en Fn, macros, multimedia y ratón. *Magnético*: punto de activación, Rapid Trigger, DKS, Mod-Tap, Toggle, SnapTap y calibración (solo en teclados de efecto Hall). |
+| **Ajustes** | Polling hasta 8000 Hz, antirrebote, reposo y respaldos automáticos. El perfil activo (1–4) se cambia desde la barra lateral. |
 
 <table>
   <tr>
-    <td><img src="docs/capturas/escenas-oscuro.png" alt="Escenas"></td>
-    <td><img src="docs/capturas/luces-oscuro.png" alt="Luces"></td>
+    <td><img src="docs/capturas/escenas-claro.png" alt="Efectos en tema claro"></td>
+    <td><img src="docs/capturas/vivo-oscuro.png" alt="En vivo"></td>
   </tr>
   <tr>
     <td><img src="docs/capturas/magnetico-oscuro.png" alt="Magnético"></td>
@@ -46,10 +42,10 @@
 
 ## Instalar
 
-1. Descarga **`Yokeyz-1.1.0-Setup.exe`** de [Releases](../../releases/latest) y ábrelo. No pide permisos de administrador.
+1. Descarga **`Yokeyz-1.2.0-Setup.exe`** de [Releases](../../releases/latest) y ábrelo. No pide permisos de administrador.
 2. Conecta tu teclado por cable y abre Yokeyz. Lo reconoce solo y dibuja su distribución.
 
-¿Prefieres no instalar nada? Descarga **`Yokeyz-1.1.0-portable.zip`**, descomprímelo y abre `Yokeyz.exe`.
+¿Prefieres no instalar nada? Descarga **`Yokeyz-1.2.0-portable.zip`**, descomprímelo y abre `Yokeyz.exe`.
 
 **Requisitos:** Windows 10 u 11 de 64 bits y Microsoft Edge WebView2 (ya viene en Windows 11; el instalador avisa si falta).
 

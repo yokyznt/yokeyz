@@ -7,6 +7,18 @@ namespace Yokeyz;
 
 static class EnVivo
 {
+    static byte[]? ultimoPkt;
+    static long ultimoEnvio;
+
+    static void Mandar(Teclado t, byte[] pkt)
+    {
+        long ahora = Environment.TickCount64;
+        if (ultimoPkt != null && pkt.AsSpan().SequenceEqual(ultimoPkt) && ahora - ultimoEnvio < 1000) return;
+        t.Enviar(pkt, Suma.Bit7);
+        ultimoPkt = pkt;
+        ultimoEnvio = ahora;
+    }
+
     static Func<Teclado?> teclado = () => null;
     static (int modo, int vel, int brillo, int opcion, int r, int g, int b)? previo;
     static CancellationTokenSource? corte;
@@ -193,7 +205,7 @@ static class EnVivo
                 suave[k] = v > suave[k] ? v : suave[k] * 0.82 + v * 0.18;
                 pkt[8 + k] = (byte)Math.Round(suave[k] * 6);
             }
-            try { t.Enviar(pkt, Suma.Bit7); } catch { break; }
+            try { Mandar(t, pkt); } catch { break; }
             Thread.Sleep(20);
         }
     }
@@ -269,7 +281,7 @@ static class EnVivo
                 r += (cr - r) * 0.35; g += (cg - g) * 0.35; b += (cb - b) * 0.35;
                 double mx = Math.Max(r, Math.Max(g, b));
                 double k = mx > 8 ? Math.Min(255 / mx, 2.2) : 1;
-                t.Enviar(new byte[] { 0x0E, (byte)Math.Min(255, r * k), (byte)Math.Min(255, g * k), (byte)Math.Min(255, b * k) }, Suma.Bit7);
+                Mandar(t, new byte[] { 0x0E, (byte)Math.Min(255, r * k), (byte)Math.Min(255, g * k), (byte)Math.Min(255, b * k) });
             }
             catch { }
             Thread.Sleep(50);
@@ -477,8 +489,8 @@ static class EnVivo
                     pkt[0] = 0x0D;
                     Bandas(mezcla).CopyTo(pkt, 8);
                 }
-                try { t.Enviar(pkt, Suma.Bit7); } catch { break; }
-                Thread.Sleep(20);
+                try { Mandar(t, pkt); } catch { break; }
+                Thread.Sleep(33);
             }
         }) { IsBackground = true, Name = "animacion" }.Start();
         return canal;

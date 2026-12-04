@@ -4,7 +4,6 @@
 
   Paginas.vivo = {
     titulo: 'En vivo',
-    ayuda: 'Efectos que dependen de tu PC mientras Yokeyz está abierto.',
     async montar(v) {
       const d = App.modelo();
       const e = await App.llamar('vivo.estado').catch(() => ({}));

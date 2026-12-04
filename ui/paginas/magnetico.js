@@ -7,7 +7,6 @@
 
   Paginas.magnetico = {
     titulo: 'Magnético',
-    ayuda: 'Punto de activación, Rapid Trigger y modos por tecla. Selecciona varias arrastrando.',
     async montar(v, acciones) {
       const d = App.modelo();
       let info = await App.llamar('mag.leer');
