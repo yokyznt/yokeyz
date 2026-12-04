@@ -5,3 +5,4 @@ publish/
 docs/research/ref-linux/
 scratch/
 tests/escrituras/salida/
+dist/

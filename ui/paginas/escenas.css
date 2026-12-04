@@ -1,0 +1,24 @@
+.esc-heroe .heroe-tk { max-width: 980px; }
+.esc-titulo { display: inline-flex; align-items: baseline; gap: 14px; min-width: 0; }
+.esc-nombre { font: 800 28px/1 var(--puntos, "Geist"); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.esc-cat { font: 500 10.5px/1 var(--mono); text-transform: uppercase; letter-spacing: .16em; color: var(--tx-3); }
+.esc-barra { display: grid; grid-template-columns: repeat(36, 1fr); gap: 6px; max-width: 760px; margin: 20px auto 0; }
+.esc-barra i { aspect-ratio: 1; max-width: 9px; justify-self: center; width: 100%; border-radius: 50%; background: var(--borde); transition: background-color .08s; }
+.esc-barra-filtros { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; }
+.esc-filtros.sg-control { width: 560px; max-width: 100%; }
+.esc-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 12px; padding-bottom: 28px; }
+.esc-celda { position: relative; min-width: 0; }
+.esc-tarjeta { display: grid; gap: 0; width: 100%; padding: 0; border: 1px solid var(--borde); border-radius: 22px; background: var(--sup); text-align: left; overflow: hidden; transition: border-color .2s, transform .2s var(--curva); }
+.esc-tarjeta:hover { border-color: var(--borde-2); transform: translateY(-2px); }
+.esc-tarjeta:active { transform: scale(.98); }
+.esc-tarjeta[aria-pressed="true"] { border-color: var(--tx); box-shadow: 0 0 0 1px var(--tx); }
+.esc-mini { display: block; width: 100%; height: auto; aspect-ratio: 280 / 116; background: radial-gradient(var(--punto-rejilla, rgba(255,255,255,.06)) 1px, transparent 1.4px) 0 0 / 10px 10px; }
+.esc-pie { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 14px 13px; border-top: 1px solid var(--linea); }
+.esc-t { font-weight: 600; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.esc-c { font: 500 9.5px/1 var(--mono); text-transform: uppercase; letter-spacing: .14em; color: var(--tx-3); flex: none; }
+.esc-tarjeta[aria-pressed="true"] .esc-c { color: var(--rojo); }
+.esc-tarjeta[aria-pressed="true"] .esc-c::before { content: "● "; }
+.esc-borrar { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--borde-2); background: var(--sup); color: var(--tx-2); font-size: 15px; line-height: 1; display: grid; place-items: center; opacity: 0; transition: opacity .2s; }
+.esc-celda:hover .esc-borrar, .esc-borrar:focus-visible { opacity: 1; }
+.esc-vacio { grid-column: 1 / -1; margin: 8px 0; color: var(--tx-3); }
+@media (prefers-reduced-motion: reduce) { .esc-tarjeta { transition: none; } }

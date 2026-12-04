@@ -1,13 +1,13 @@
 (function () {
   const Paginas = window.Paginas = window.Paginas || {};
-  const ORDEN = ['inicio', 'luces', 'pintar', 'animaciones', 'vivo', 'teclas', 'magnetico', 'ajustes'];
+  const ORDEN = ['inicio', 'escenas', 'luces', 'pintar', 'vivo', 'teclas', 'magnetico', 'ajustes'];
   const $ = (s, r) => (r || document).querySelector(s);
 
   const ICONOS = {
     inicio: '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z"/>',
     luces: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     pintar: '<path d="M14.5 4.5 19.5 9.5 10 19H5v-5z"/><path d="M12.5 6.5 17.5 11.5"/>',
-    animaciones: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',
+    escenas: '<circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>',
     vivo: '<path d="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2"/>',
     teclas: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
     magnetico: '<path d="M6 4v8a6 6 0 0 0 12 0V4"/><path d="M6 8h4M14 8h4"/>',

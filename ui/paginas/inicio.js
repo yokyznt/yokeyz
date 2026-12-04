@@ -39,7 +39,7 @@
             dato('Polling', aj ? aj.polling + ' Hz' : '—'),
             dato('Teclas', d.teclas.length + ' magnéticas'))),
         h('div', { class: 'accesos' },
-          acc('animaciones', 'Animaciones', 'Crea y sube las tuyas'),
+          acc('escenas', 'Escenas', 'Un toque y listo'),
           acc('pintar', 'Pintar', 'Un color por tecla'),
           acc('teclas', 'Teclas', 'Reasigna y graba macros'),
           acc('magnetico', 'Magnético', 'Actuación y Rapid Trigger')));
