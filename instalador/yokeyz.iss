@@ -1,4 +1,4 @@
-﻿#define Version "1.0.0"
+﻿#define Version "1.1.0"
 #define Origen "..\dist\Yokeyz"
 
 [Setup]
@@ -31,7 +31,7 @@ CloseApplications=yes
 RestartApplications=no
 VersionInfoVersion={#Version}
 VersionInfoProductName=Yokeyz
-VersionInfoDescription=Personaliza tu teclado Attack Shark R85HE
+VersionInfoDescription=Personaliza tu teclado RongYuan (Attack Shark, Akko, MonsGeek...)
 
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
@@ -43,7 +43,7 @@ Name: "escritorio"; Description: "Crear un acceso en el escritorio"; GroupDescri
 Source: "{#Origen}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\Yokeyz"; Filename: "{app}\Yokeyz.exe"; Comment: "Personaliza tu teclado Attack Shark"
+Name: "{userprograms}\Yokeyz"; Filename: "{app}\Yokeyz.exe"; Comment: "Personaliza tu teclado"
 Name: "{userdesktop}\Yokeyz"; Filename: "{app}\Yokeyz.exe"; Tasks: escritorio
 
 [Run]

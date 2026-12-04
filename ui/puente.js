@@ -48,7 +48,7 @@
       return modelo;
     }
     const m = {
-      'estado': () => ({ conectado: true, modelo: 'Attack Shark R85HE', version: '5.11', perfil: estado.perfil, simulado: true }),
+      'estado': () => ({ conectado: true, modelo: '', id: Number(localStorage.getItem('yk-sim-id') || 3123), version: '5.11', perfil: estado.perfil, simulado: true }),
       'perfil.poner': a => { estado.perfil = a.n; estado.ajustes.perfil = a.n; return {}; },
       'luces.leer': () => ({ ...estado.luz, lateral: { ...estado.lateral } }),
       'luces.poner': a => { Object.assign(estado.luz, a); return {}; },

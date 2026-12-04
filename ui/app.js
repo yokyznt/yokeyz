@@ -199,11 +199,36 @@
     t.ready.then(() => document.documentElement.animate({ clipPath: ['circle(0 at ' + x + 'px ' + y + 'px)', 'circle(' + rad + 'px at ' + x + 'px ' + y + 'px)'] }, { duration: 520, easing: 'cubic-bezier(.22,1,.36,1)', pseudoElement: '::view-transition-new(root)' }));
   }
 
-  function ponerConexion(si) {
+  let base = null, catalogo = null, idModelo = null;
+  async function cargarModelo(e) {
+    if (!base) base = await (await fetch('data/r85he.json')).json();
+    if (!catalogo) catalogo = (await (await fetch('data/dispositivos.json')).json()).dispositivos;
+    const id = e && e.id ? Number(e.id) : 3123;
+    if (id === idModelo && modelo) return false;
+    const x = catalogo[id];
+    let nuevo;
+    if (id === 3123 || !x) {
+      const r = catalogo[3123] || {};
+      nuevo = Object.assign({}, base, {
+        id, nombre: x ? x.n : 'Teclado ' + id, modelo: x ? [x.c, x.n].filter(Boolean).join(' ') : 'Teclado RongYuan ' + id,
+        magnetico: x ? x.mag : true, barra: x ? x.lado : true, efectos: (x || r).efectos, lateral: (x || r).lateral, capas: (x || r).capas || 4, desconocido: !x
+      });
+    } else nuevo = Geometria.crear(x, id);
+    modelo = nuevo; idModelo = id;
+    Anim.configurar(modelo);
+    nav().querySelectorAll('button').forEach(b => { if (b.dataset.id === 'magnetico') b.hidden = !modelo.magnetico; });
+    moverPildora();
+    return true;
+  }
+
+  async function ponerConexion(si, e) {
     conectado = si;
+    if (si) {
+      try { e = e || await yk.llamar('estado'); if (await cargarModelo(e) && actual) ir(actual === 'magnetico' && !modelo.magnetico ? 'inicio' : actual); } catch (x) { }
+    }
     const c = $('#conexion');
     c.innerHTML = '';
-    c.append(h('span', { class: 'punto ' + (si ? 'si' : 'no') }), h('span', {}, si ? (yk.real ? 'R85HE conectado' : 'Demostración') : 'Sin teclado'));
+    c.append(h('span', { class: 'punto ' + (si ? 'si' : 'no') }), h('span', {}, si ? (yk.real ? (modelo ? modelo.nombre : 'Teclado') + ' conectado' : 'Demostración') : 'Sin teclado'));
   }
 
   async function iniciar() {
@@ -211,8 +236,7 @@
     try { t = localStorage.getItem('yk-tema') || 'oscuro'; } catch (e) { }
     tema(t);
     $('#tema').addEventListener('click', cambiarTema);
-    modelo = await (await fetch('data/r85he.json')).json();
-    Anim.configurar(modelo);
+    await cargarModelo(null);
     for (const id of ORDEN) {
       const p = Paginas[id];
       if (!p) continue;
@@ -224,7 +248,9 @@
       if (d.conectado && !antes && actual && Paginas[actual] && Paginas[actual].alConectar) Paginas[actual].alConectar();
     });
     yk.on('guardando', d => $('#guardando').classList.toggle('si', !!d.activo));
-    yk.llamar('estado').then(e => ponerConexion(e.conectado)).catch(() => ponerConexion(false));
+    const est = await yk.llamar('estado').catch(() => null);
+    if (est && est.conectado) await cargarModelo(est).catch(() => { });
+    ponerConexion(!!(est && est.conectado), est);
     addEventListener('resize', moverPildora);
     let inicio = 'inicio';
     try { inicio = localStorage.getItem('yk-pagina') || 'inicio'; } catch (e) { }

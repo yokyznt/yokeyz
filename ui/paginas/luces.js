@@ -76,7 +76,8 @@
         paradas.push(animar(f => vista.pintar(Firmware.cuadro(l.modo, l, f, d).map(c => escalar(c, brilloGlobal()))), periodo));
       }
 
-      const tarjetas = DISPONIBLES.map(i => {
+      const efectosModelo = d.efectos || DISPONIBLES;
+      const tarjetas = DISPONIBLES.filter(i => efectosModelo.includes(i)).map(i => {
         const n = MODOS[i];
         const tira = h('span', { class: 'modo-tira' }, Array.from({ length: 10 }, () => h('i')));
         const b = h('button', { class: 'modo', type: 'button', 'aria-pressed': i === l.modo ? 'true' : 'false', onclick: () => cambiar({ modo: i }) }, h('span', { class: 'modo-cabeza' }, h('span', { class: 'modo-nombre' }, n), h('span', { class: 'mono' }, String(i).padStart(2, '0'))), tira);
@@ -150,16 +151,16 @@
         latColor.poner(s.color || '#ffffff'); latArc.poner(s.arcoiris);
         colaL = colaL.then(() => App.llamar('luces.lateral', s, { guardar: true })).catch(() => { });
       }
-      const latModos = h('div', { class: 'grupos grupos-rejilla' }, LATERAL.map((n, i) => h('button', { class: 'grupo', type: 'button', 'aria-pressed': i === s.modo ? 'true' : 'false', onclick: e => { latModos.querySelectorAll('.grupo').forEach(b => b.setAttribute('aria-pressed', b === e.currentTarget ? 'true' : 'false')); lateral({ modo: i }); } }, n)));
+      const latModos = h('div', { class: 'grupos grupos-rejilla' }, LATERAL.map((n, i) => (d.lateral && d.lateral.length && !d.lateral.includes(i)) ? null : h('button', { class: 'grupo', type: 'button', 'aria-pressed': i === s.modo ? 'true' : 'false', onclick: e => { latModos.querySelectorAll('.grupo').forEach(b => b.setAttribute('aria-pressed', b === e.currentTarget ? 'true' : 'false')); lateral({ modo: i }); } }, n)));
       pintarBarra();
 
       v.append(
-        h('div', { class: 'heroe' }, h('div', { class: 'heroe-cabeza' }, nombre, h('span', { class: 'etiqueta' }, 'Vista previa')), tk, barra),
+        h('div', { class: 'heroe' }, h('div', { class: 'heroe-cabeza' }, nombre, h('span', { class: 'etiqueta' }, 'Vista previa')), tk, d.barra === false ? null : barra),
         h('div', { class: 'dos' },
           App.bloque('Efecto', null, null, h('div', { class: 'modos' }, tarjetas)),
           h('div', { class: 'pegado columna' },
             App.bloque('Ajustes del efecto', null, null, bri, vel, dirCaja, capaCaja, color, arc),
-            App.bloque('Barra de luz', 'El neón de la parte de atrás.', null,
+            d.barra === false ? null : App.bloque('Barra de luz', 'El neón de la parte de atrás.', null,
               latModos, latBri, latVel, latColor, latArc))));
       controles();
       previa();

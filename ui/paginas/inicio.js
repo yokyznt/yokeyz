@@ -4,7 +4,7 @@
 
   Paginas.inicio = {
     titulo: 'Inicio',
-    ayuda: 'Tu Attack Shark R85HE, todo en un lugar.',
+    ayuda: 'Tu teclado, todo en un lugar.',
     async montar(v) {
       const d = App.modelo();
       const [e, aj, l] = await Promise.all([App.llamar('estado'), App.llamar('ajustes.leer').catch(() => null), App.llamar('luces.leer').catch(() => null)]);
@@ -34,15 +34,15 @@
             h('span', { class: 'heroe-der' }, h('span', { class: 'etiqueta' }, 'Perfil activo'), perfiles)),
           tk,
           h('div', { class: 'datos' },
-            dato('Modelo', (e.modelo || 'R85HE').replace(/^Attack Shark\s*/i, '')),
+            dato('Modelo', d.nombre || 'R85HE'),
             dato('Firmware', e.version || '—'),
             dato('Polling', aj ? aj.polling + ' Hz' : '—'),
-            dato('Teclas', d.teclas.length + ' magnéticas'))),
+            dato('Teclas', d.teclas.length + (d.magnetico === false ? '' : ' magnéticas')))),
         h('div', { class: 'accesos' },
           acc('escenas', 'Escenas', 'Un toque y listo'),
           acc('pintar', 'Pintar', 'Un color por tecla'),
           acc('teclas', 'Teclas', 'Reasigna y graba macros'),
-          acc('magnetico', 'Magnético', 'Actuación y Rapid Trigger')));
+          d.magnetico === false ? acc('ajustes', 'Ajustes', 'Polling, reposo y respaldos') : acc('magnetico', 'Magnético', 'Actuación y Rapid Trigger')));
     },
     desmontar() { if (parar) parar(); parar = null; }
   };

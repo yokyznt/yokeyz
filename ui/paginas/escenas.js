@@ -150,7 +150,10 @@
         dibujos = [];
         rejilla.innerHTML = '';
         const mias = propias.map((e, i) => [e, true, i]);
-        const lista = cat === 'Mías' ? mias : cat === 'Todas' ? [...mias, ...ESCENAS.map(e => [e, false])] : ESCENAS.filter(e => e.cat === cat).map(e => [e, false]);
+        const ef = d.efectos || [], la = d.lateral || [];
+        const vale = e => (!ef.length || ef.includes(e.l.modo || 0)) && (d.barra === false || !la.length || la.includes(e.b.modo || 0));
+        const base = ESCENAS.filter(vale);
+        const lista = cat === 'Mías' ? mias : cat === 'Todas' ? [...mias, ...base.map(e => [e, false])] : base.filter(e => e.cat === cat).map(e => [e, false]);
         if (!lista.length) rejilla.append(h('p', { class: 'esc-vacio' }, 'Aún no guardas escenas. Ajusta tus luces en Luces y pulsa «Guardar la actual».'));
         lista.forEach(([e, p, i]) => rejilla.append(tarjeta(e, p, i)));
       }
@@ -165,13 +168,14 @@
         dibujos.forEach(x => x.b.setAttribute('aria-pressed', x.e === e ? 'true' : 'false'));
         cola = cola.then(async () => {
           await App.llamar('luces.poner', Object.assign({}, e.l), { guardar: true });
-          await App.llamar('luces.lateral', Object.assign({}, e.b), { guardar: true });
+          if (d.barra !== false) await App.llamar('luces.lateral', Object.assign({}, e.b), { guardar: true });
           App.aviso('«' + e.n + '» en tu teclado');
         }).catch(() => { });
       }
 
       function azar() {
-        const modo = MODOS_PERMITIDOS[Math.floor(Math.random() * MODOS_PERMITIDOS.length)];
+        const permitidos = MODOS_PERMITIDOS.filter(x => !(d.efectos || []).length || d.efectos.includes(x));
+        const modo = permitidos[Math.floor(Math.random() * permitidos.length)];
         const arc = Math.random() < 0.4;
         const color = PALETA[Math.floor(Math.random() * PALETA.length)];
         const l = { modo, velocidad: Math.floor(Math.random() * 5), color, arcoiris: arc };

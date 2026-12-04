@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <b>Personaliza al 100 % tu teclado magnético Attack Shark R85HE.</b><br>
+  <b>Personaliza al 100 % tu teclado RongYuan: Attack Shark, Akko, MonsGeek, VKMS, Ajazz y 900 más.</b><br>
   Sin el programa oficial, sin cuentas, sin internet.
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/descargar-v1.0.0-000000?style=for-the-badge&labelColor=d71921" alt="Descargar"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/descargar-v1.1.0-000000?style=for-the-badge&labelColor=d71921" alt="Descargar"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-000000?style=for-the-badge" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/.NET-10-000000?style=for-the-badge" alt=".NET 10">
 </p>
@@ -46,10 +46,10 @@
 
 ## Instalar
 
-1. Descarga **`Yokeyz-1.0.0-Setup.exe`** de [Releases](../../releases/latest) y ábrelo. No pide permisos de administrador.
-2. Conecta el R85HE por cable y abre Yokeyz.
+1. Descarga **`Yokeyz-1.1.0-Setup.exe`** de [Releases](../../releases/latest) y ábrelo. No pide permisos de administrador.
+2. Conecta tu teclado por cable y abre Yokeyz. Lo reconoce solo y dibuja su distribución.
 
-¿Prefieres no instalar nada? Descarga **`Yokeyz-1.0.0-portable.zip`**, descomprímelo y abre `Yokeyz.exe`.
+¿Prefieres no instalar nada? Descarga **`Yokeyz-1.1.0-portable.zip`**, descomprímelo y abre `Yokeyz.exe`.
 
 **Requisitos:** Windows 10 u 11 de 64 bits y Microsoft Edge WebView2 (ya viene en Windows 11; el instalador avisa si falta).
 
@@ -57,14 +57,19 @@
 
 ## Compatibilidad
 
-Hecho y probado con el **Attack Shark R85HE** (`VID 3151 · PID 5029`, firmware RongYuan RY5088 5.11). Otros teclados RY5088 de Akko, MonsGeek o Attack Shark comparten protocolo, pero pueden tener otra distribución y otros efectos.
+Yokeyz detecta el teclado al conectarlo y se adapta a él: dibuja su distribución, muestra solo los efectos de luz que trae su firmware, esconde la barra de luz si no tiene y la página **Magnético** si no es de efecto Hall.
 
-Lo que el firmware del R85HE **no** permite, y por eso no está: animaciones propias guardadas en el teclado y los efectos Tren y Fuegos artificiales.
+- **917 teclados** con chip RongYuan (RY5088, RY1086 y similares), de **Attack Shark, Akko, MonsGeek, VKMS, Ajazz, YUNZII, Womier, Epomaker** y otras marcas que usan el mismo driver web.
+- Probado a fondo en el **Attack Shark R85HE** (`3151:5029`, firmware 5.11). En los demás la distribución y los efectos salen del catálogo oficial del fabricante; si algo no coincide, abre un *issue* con el modelo.
+- Si tu teclado no está en el catálogo, Yokeyz lo abre igual con la distribución del R85HE.
+
+Límites del firmware (no de Yokeyz): muchos modelos no guardan animaciones propias dentro del teclado, por eso las animaciones de **En vivo** necesitan la app abierta.
 
 ## Compilar
 
 ```powershell
 dotnet build
+python scripts/dispositivos.py
 powershell -ExecutionPolicy Bypass -File scripts/empaquetar.ps1
 ```
 
