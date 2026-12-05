@@ -6,7 +6,9 @@
     titulo: 'Ajustes',
     ayuda: 'Respuesta, ahorro de energía y respaldos.',
     async montar(v) {
-      const a = await App.llamar('ajustes.leer');
+      const [a, e] = await Promise.all([App.llamar('ajustes.leer'), App.llamar('estado').catch(() => ({}))]);
+      const md = App.modelo();
+      const dato = (t, valor) => h('div', {}, h('span', { class: 'etiqueta' }, t), h('b', { class: 'mono' }, valor));
       const poner = c => App.llamar('ajustes.poner', c, { guardar: true }).then(() => App.aviso('Guardado')).catch(() => { });
       const polling = App.segmentado(TASAS.map(t => t >= 1000 ? t / 1000 + 'K' : String(t)), Math.max(0, TASAS.indexOf(a.polling)), i => { hz.textContent = TASAS[i] + ' Hz'; poner({ polling: TASAS[i] }); }, true);
       polling.setAttribute('aria-label', 'Polling');
@@ -28,9 +30,13 @@
             }, 'chico'))));
         });
       }
-      v.append(h('div', { class: 'dos-iguales' },
+      v.append(h('div', { class: 'datos aj-datos' },
+        dato('Teclado', md.nombre || 'R85HE'),
+        dato('Firmware', e.version || '—'),
+        dato('Teclas', String(md.teclas.length))),
+        h('div', { class: 'dos-iguales' },
         h('div', { class: 'columna' },
-          App.bloque('Polling', 'Veces por segundo que el teclado le habla a la PC.', [hz], polling),
+          App.bloque('Polling', null, [hz], polling),
           App.bloque('Respuesta', null, null,
             App.rango('Antirrebote', { min: 0, max: 10, valor: a.debounceMs, formato: x => x + ' ms', alCambiar: x => poner({ debounceMs: x }) }),
             App.rango('Estabilidad del Rapid Trigger', { min: 0, max: 125, paso: 25, valor: a.rtEstabilidad, formato: x => x + ' ms', alCambiar: x => poner({ rtEstabilidad: x }) }),
@@ -38,10 +44,10 @@
             App.interruptor('WASD funciona como flechas', a.wasd, x => poner({ wasd: x })),
             App.interruptor('Evitar toques accidentales', a.antiToque, x => poner({ antiToque: x })))),
         h('div', { class: 'columna' },
-          App.bloque('Reposo', 'Ahorra energía cuando no escribes.', null,
+          App.bloque('Reposo', null, null,
             App.rango('Apagar luces tras', { min: 1, max: 120, valor: Math.max(1, a.sueno.min), formato: x => x + ' min', alCambiar: x => poner({ sueno: { min: x } }) }),
             App.rango('Reposo profundo tras', { min: 1, max: 240, valor: Math.max(1, a.sueno.profundoMin), formato: x => x + ' min', alCambiar: x => poner({ sueno: { profundoMin: x } }) })),
-          App.bloque('Respaldos', 'Se crea uno automático antes de cada cambio importante.', [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista))));
+          App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista))));
       pintarRespaldos();
     }
   };

@@ -2,7 +2,7 @@ import asyncio, sys, os
 from playwright.async_api import async_playwright
 
 SAL = sys.argv[1] if len(sys.argv) > 1 else 'cap'
-PAGS = sys.argv[2].split(',') if len(sys.argv) > 2 else ['inicio', 'luces', 'pintar', 'animaciones', 'vivo', 'teclas', 'magnetico', 'ajustes']
+PAGS = sys.argv[2].split(',') if len(sys.argv) > 2 else ['escenas', 'pintar', 'teclas', 'magnetico', 'ajustes']
 TEMAS = sys.argv[3].split(',') if len(sys.argv) > 3 else ['oscuro']
 
 async def main():

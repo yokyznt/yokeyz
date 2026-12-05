@@ -56,7 +56,6 @@
 
   Paginas.teclas = {
     titulo: 'Teclas',
-    ayuda: 'Reasigna cualquier tecla en cada capa y crea macros.',
     async montar(v) {
       const d = App.modelo();
       let capa = 0, matriz = null, sel = -1, grupo = 'Letras', mods = [], modoMacro = 0;

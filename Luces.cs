@@ -14,11 +14,12 @@ static class Luces
     {
         Teclado T() => teclado() ?? throw new InvalidOperationException("Conecta el teclado");
         m["luces.leer"] = _ => Leer(T());
-        m["luces.poner"] = a => { Poner(T(), a); return new { }; };
+        m["luces.poner"] = a => { EnVivo.Soltar(); Poner(T(), a); return new { }; };
         m["luces.lateral"] = a => { PonerLateral(T(), a); return new { }; };
         m["pintar.leer"] = a => new { colores = LeerImagen(T(), Capa(a)) };
         m["pintar.poner"] = a =>
         {
+            EnVivo.Soltar();
             var t = T();
             int capa = Capa(a);
             var col = a?["colores"]?.AsArray().Select(x => x?.GetValue<string>() ?? "#000000").ToArray() ?? throw new InvalidOperationException("Faltan colores");

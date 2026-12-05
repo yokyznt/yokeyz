@@ -73,7 +73,7 @@
           const prob = modo === 16 ? 1 : 0.35;
           if (azar(t.i, Math.floor(u * ritmo + azar(t.i, 3))) > prob) return;
           const v = Math.pow(Math.max(0, 1 - fase), 2);
-          const c = modo === 16 || arc ? hsv(azar(t.i, Math.floor(u * ritmo + azar(t.i, 3)) + 9), 1, 1) : base;
+          const c = arc ? hsv(azar(t.i, Math.floor(u * ritmo + azar(t.i, 3)) + 9), 1, 1) : base;
           pon(t, escalar(c, modo === 16 ? 0.35 + 0.65 * v : v));
         });
         break;
@@ -99,7 +99,8 @@
       case 11: {
         g.teclas.forEach(t => {
           const r = Math.hypot((t.x - 0.5) * 2.6, t.y - 0.5);
-          pon(t, hsv(dir === 1 ? r + u : r - u, 1, 1));
+          const k = fr(dir === 1 ? r + u : r - u);
+          pon(t, arc ? hsv(k, 1, 1) : escalar(base, 0.12 + 0.88 * suave(0.5 + 0.5 * Math.cos(DOS_PI * k * 2))));
         });
         break;
       }
@@ -127,7 +128,8 @@
       case 15: {
         g.teclas.forEach(t => {
           const ang = Math.atan2((t.y - 0.5), (t.x - 0.5) * 2.6) / DOS_PI;
-          pon(t, hsv(dir === 1 ? ang - u : ang + u, 1, 1));
+          const k = fr(dir === 1 ? ang - u : ang + u);
+          pon(t, arc ? hsv(k, 1, 1) : escalar(base, 0.12 + 0.88 * suave(0.5 + 0.5 * Math.cos(DOS_PI * k))));
         });
         break;
       }

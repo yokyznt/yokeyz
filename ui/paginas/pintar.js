@@ -5,7 +5,6 @@
 
   Paginas.pintar = {
     titulo: 'Pintar',
-    ayuda: 'Un color por tecla. Se guarda en el teclado.',
     async montar(v, acciones) {
       const d = App.modelo();
       const l = await App.llamar('luces.leer');

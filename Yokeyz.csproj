@@ -9,10 +9,34 @@
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
     <AssemblyName>Yokeyz</AssemblyName>
     <RootNamespace>Yokeyz</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>1.4.0</Version>
+    <AssemblyVersion>1.4.0.0</AssemblyVersion>
+    <FileVersion>1.4.0.0</FileVersion>
+    <InformationalVersion>1.4.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>Yokeyz</Product>
+    <AssemblyTitle>Yokeyz</AssemblyTitle>
+    <Company>yokyznt</Company>
+    <Authors>yokyznt</Authors>
+    <Copyright>© 2026 yokyznt</Copyright>
+    <Description>Personaliza tu teclado Attack Shark R85HE</Description>
     <ApplicationIcon>icono.ico</ApplicationIcon>
     <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
     <NoWarn>SYSLIB1054;CA1416;CS8618</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Distribucion)' == 'true'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3485.44" />

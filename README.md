@@ -1,0 +1,90 @@
+<p align="center">
+  <img src="docs/banner.png" alt="Yokeyz" width="100%">
+</p>
+
+<p align="center">
+  <b>Personaliza al 100 % tu teclado RongYuan: Attack Shark, Akko, MonsGeek, VKMS, Ajazz y 900 más.</b><br>
+  Sin el programa oficial, sin cuentas, sin internet.
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/descargar-v1.4.0-000000?style=for-the-badge&labelColor=d71921" alt="Descargar"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-000000?style=for-the-badge" alt="Windows 10 y 11">
+  <img src="https://img.shields.io/badge/.NET-10-000000?style=for-the-badge" alt=".NET 10">
+</p>
+
+<p align="center">
+  <img src="docs/capturas/escenas-oscuro.png" alt="Luces de Yokeyz" width="100%">
+</p>
+
+## Qué hace
+
+| | |
+|---|---|
+| **Luces** | Dos pestañas. *Efectos*: más de 60, separados en **Pasivos** (siempre se mueven solos, incluye 21 animaciones de color como Latido, Policía, Vela o Tormenta), **Reactivos** (se encienden al apretar teclas) y **Con tu PC** (siguen la música que suena o copian el color de tu pantalla). Un toque y cambian el teclado y la barra trasera; a un lado ajustas brillo, velocidad, dirección y color. También creas tus propias animaciones eligiendo colores, duración y transición. *Pintar*: un color por tecla con pincel, relleno, gotero y degradados. |
+| **Teclas** | *Reasignar*: cualquier tecla en cada capa y en Fn, macros, multimedia y ratón. *Magnético*: punto de activación, Rapid Trigger, DKS, Mod-Tap, Toggle, SnapTap y calibración (solo en teclados de efecto Hall). |
+| **Ajustes** | Polling hasta 8000 Hz, antirrebote, reposo y respaldos automáticos. El perfil activo (1–4) se cambia desde la barra lateral. |
+
+<table>
+  <tr>
+    <td><img src="docs/capturas/escenas-claro.png" alt="Efectos en tema claro"></td>
+    <td><img src="docs/capturas/pintar-oscuro.png" alt="Pintar"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/capturas/magnetico-oscuro.png" alt="Magnético"></td>
+    <td><img src="docs/capturas/teclas-oscuro.png" alt="Teclas"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/capturas/pintar-claro.png" alt="Pintar en tema claro"></td>
+    <td><img src="docs/capturas/ajustes-claro.png" alt="Ajustes en tema claro"></td>
+  </tr>
+</table>
+
+## Instalar
+
+1. Descarga **`Yokeyz-1.4.0-Setup.exe`** de [Releases](../../releases/latest) y ábrelo. No pide permisos de administrador.
+2. Conecta tu teclado por cable y abre Yokeyz. Lo reconoce solo y dibuja su distribución.
+
+¿Prefieres no instalar nada? Descarga **`Yokeyz-1.4.0-portable.zip`**, descomprímelo y abre `Yokeyz.exe`.
+
+**Requisitos:** Windows 10 u 11 de 64 bits y Microsoft Edge WebView2 (ya viene en Windows 11; el instalador avisa si falta).
+
+> Si Windows SmartScreen muestra «Windows protegió tu PC», pulsa **Más información → Ejecutar de todas formas**. El programa no está firmado.
+
+## Compatibilidad
+
+Yokeyz detecta el teclado al conectarlo y se adapta a él: dibuja su distribución, muestra solo los efectos de luz que trae su firmware, esconde la barra de luz si no tiene y la página **Magnético** si no es de efecto Hall.
+
+- **917 teclados** con chip RongYuan (RY5088, RY1086 y similares), de **Attack Shark, Akko, MonsGeek, VKMS, Ajazz, YUNZII, Womier, Epomaker** y otras marcas que usan el mismo driver web.
+- Probado a fondo en el **Attack Shark R85HE** (`3151:5029`, firmware 5.11). En los demás la distribución y los efectos salen del catálogo oficial del fabricante; si algo no coincide, abre un *issue* con el modelo.
+- Si tu teclado no está en el catálogo, Yokeyz lo abre igual con la distribución del R85HE.
+
+Límites del firmware (no de Yokeyz): muchos modelos no guardan animaciones propias dentro del teclado, por eso las animaciones de color y los efectos **Con tu PC** necesitan la app abierta.
+
+## Compilar
+
+```powershell
+dotnet build
+python scripts/dispositivos.py
+powershell -ExecutionPolicy Bypass -File scripts/empaquetar.ps1
+```
+
+El segundo comando deja en `dist/` el instalador (Inno Setup 6) y el `.zip` portátil, ambos autocontenidos: tus amigos no necesitan instalar .NET.
+
+```
+Hid.cs          transporte HID (feature reports de 64 bytes)
+Luces.cs        efectos, barra trasera e imágenes por tecla
+Teclas.cs       capas, Fn y macros
+Magnetico.cs    actuación, Rapid Trigger, DKS, SnapTap
+EnVivo.cs       música y color de pantalla
+Ajustes.cs      polling, reposo y respaldos
+ui/             interfaz HTML/CSS/JS dentro de WebView2
+```
+
+Pruebas: `node --test tests/anim.test.js` y `tests/teclas` (paquetes idénticos byte a byte a los del driver oficial).
+
+## Créditos
+
+Protocolo documentado por [monsgeek-akko-linux](https://github.com/echtzeit-solutions/monsgeek-akko-linux). Tipografía [Doto](https://github.com/oliverlalan/Doto) (SIL OFL 1.1) y [Geist](https://vercel.com/font). Estética inspirada en Nothing.
+
+Yokeyz no está afiliado a Attack Shark, RongYuan ni Nothing.

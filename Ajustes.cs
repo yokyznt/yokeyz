@@ -71,14 +71,15 @@ static class Ajustes
         m["estado"] = _ =>
         {
             var t = teclado();
-            if (t == null) return new { conectado = false, modelo = "Attack Shark R85HE", version = "", perfil = 0 };
+            if (t == null) return new { conectado = false, modelo = "", id = 0, vid = 0, pid = 0, version = "", perfil = 0 };
             int v = Teclas.Version(t);
-            return new { conectado = true, modelo = "Attack Shark R85HE", version = $"{v >> 8}.{v & 255:x2}", perfil = Teclas.Perfil(t) };
+            return new { conectado = true, modelo = "", id = t.Id, vid = (int)t.Vid, pid = (int)t.Pid, version = $"{v >> 8}.{v & 255:x2}", perfil = Teclas.Perfil(t) };
         };
         m["ajustes.leer"] = _ => Leer(T());
         m["ajustes.poner"] = a => { var t = T(); Respaldo.Automatico(t); Poner(t, a); return new { }; };
         m["perfil.poner"] = a =>
         {
+            EnVivo.Soltar();
             int n = a?["n"]?.GetValue<int>() ?? -1;
             if (n < 0 || n > 3) throw new InvalidOperationException("Perfil inválido");
             T().Enviar(new byte[] { 0x04, (byte)n });

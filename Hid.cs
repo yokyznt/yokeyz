@@ -7,22 +7,24 @@ enum Suma { Bit7, Bit8, Ninguna }
 
 sealed class Teclado : IDisposable
 {
-    public const ushort Vid = 0x3151;
-    public static readonly ushort[] Pids = { 0x5029 };
+    public static readonly ushort[] Vids = { 1121, 1130, 1452, 3504, 5215, 11944, 12625, 12953, 13082, 13434, 14154, 14234, 14505, 14574, 14621, 14763 };
     static readonly Mutex candado = new(false, @"Global\YokeyzHid");
     readonly SafeFileHandle cfg;
     readonly SafeFileHandle? eventos;
     readonly object bloqueo = new();
     public string Ruta { get; }
+    public ushort Vid { get; }
     public ushort Pid { get; }
+    public int Id { get; private set; }
     public int Retraso { get; set; } = 12;
     public event Action<byte[]>? Evento;
     Thread? lector;
     volatile bool vivo = true;
 
-    Teclado(string ruta, ushort pid, SafeFileHandle h, SafeFileHandle? ev)
+    Teclado(string ruta, ushort vid, ushort pid, SafeFileHandle h, SafeFileHandle? ev)
     {
         Ruta = ruta;
+        Vid = vid;
         Pid = pid;
         cfg = h;
         eventos = ev;
@@ -30,26 +32,34 @@ sealed class Teclado : IDisposable
 
     public static Teclado? Abrir()
     {
-        string? rutaCfg = null, rutaEv = null;
-        ushort pid = 0;
+        var grupos = new Dictionary<(ushort, ushort), (string? cfg, string? ev)>();
         foreach (var (ruta, vid, p, up, u) in Nativo.Listar())
         {
-            if (vid != Vid || !Pids.Contains(p)) continue;
-            if (up == 0xFFFF && u == 0x02) { rutaCfg = ruta; pid = p; }
-            else if (up == 0xFFFF && u == 0x01) rutaEv = ruta;
+            if (!Vids.Contains(vid) || up != 0xFFFF) continue;
+            grupos.TryGetValue((vid, p), out var g);
+            if (u == 0x02) g.cfg = ruta;
+            else if (u == 0x01) g.ev = ruta;
+            grupos[(vid, p)] = g;
         }
-        if (rutaCfg == null) return null;
-        var h = Nativo.Abrir(rutaCfg);
-        if (h.IsInvalid) return null;
-        SafeFileHandle? ev = null;
-        if (rutaEv != null)
+        foreach (var ((vid, pid), g) in grupos.OrderByDescending(x => x.Key.Item1 == 12625))
         {
-            ev = Nativo.Abrir(rutaEv, true);
-            if (ev.IsInvalid) ev = null;
+            if (g.cfg == null) continue;
+            var h = Nativo.Abrir(g.cfg);
+            if (h.IsInvalid) continue;
+            SafeFileHandle? ev = null;
+            if (g.ev != null)
+            {
+                ev = Nativo.Abrir(g.ev, true);
+                if (ev.IsInvalid) ev = null;
+            }
+            var t = new Teclado(g.cfg, vid, pid, h, ev);
+            var r = t.Pedir(new byte[] { 0x8F });
+            if (r == null || r[0] != 0x8F) { t.Dispose(); continue; }
+            t.Id = r[1] | r[2] << 8 | r[3] << 16 | r[4] << 24;
+            if (ev != null) t.IniciarLector();
+            return t;
         }
-        var t = new Teclado(rutaCfg, pid, h, ev);
-        if (ev != null) t.IniciarLector();
-        return t;
+        return null;
     }
 
     public static byte[] Armar(ReadOnlySpan<byte> datos, Suma suma)
@@ -148,7 +158,7 @@ sealed class Teclado : IDisposable
     public void Dispose()
     {
         vivo = false;
-        Nativo.CancelIoEx(eventos, IntPtr.Zero);
+        if (eventos != null) Nativo.CancelIoEx(eventos, IntPtr.Zero);
         eventos?.Dispose();
         cfg.Dispose();
     }
