@@ -40,6 +40,7 @@ static class EnVivo
             int estilo = Math.Clamp(a?["estilo"]?.GetValue<int>() ?? 0, 0, 2);
             if (!activo) { Detener(); return new { }; }
             IniciarMusica(estilo);
+            estiloMusica = estilo;
             return new { };
         };
         m["vivo.pantalla"] = a =>
@@ -73,7 +74,7 @@ static class EnVivo
             if (a?["restaurar"]?.GetValue<bool>() ?? true) Detener(); else Soltar();
             return new { };
         };
-        m["vivo.estado"] = _ => new { musica = actual == "musica", pantalla = actual == "pantalla", animacion = actual == "animacion", nombre = actual == "animacion" ? nombreAnim : "", ganancia, zona };
+        m["vivo.estado"] = _ => new { musica = actual == "musica", pantalla = actual == "pantalla", animacion = actual == "animacion", estilo = estiloMusica, nombre = actual == "animacion" ? nombreAnim : "", ganancia, zona };
     }
 
     public static void Cerrar() => Detener();
@@ -122,6 +123,7 @@ static class EnVivo
     }
 
     static string nombreAnim = "";
+    static int estiloMusica;
 
     public static void Soltar()
     {

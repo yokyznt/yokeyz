@@ -1,7 +1,7 @@
 (function () {
   const Paginas = window.Paginas = window.Paginas || {};
   const GRUPOS = [
-    { id: 'luces', titulo: 'Luces', subs: [['escenas', 'Efectos'], ['pintar', 'Pintar'], ['vivo', 'En vivo']] },
+    { id: 'luces', titulo: 'Luces', subs: [['escenas', 'Efectos'], ['pintar', 'Pintar']] },
     { id: 'teclas', titulo: 'Teclas', subs: [['teclas', 'Reasignar'], ['magnetico', 'Magnético']] },
     { id: 'ajustes', titulo: 'Ajustes', subs: [['ajustes', 'Ajustes']] }
   ];

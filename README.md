@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/descargar-v1.3.0-000000?style=for-the-badge&labelColor=d71921" alt="Descargar"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/descargar-v1.4.0-000000?style=for-the-badge&labelColor=d71921" alt="Descargar"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-000000?style=for-the-badge" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/.NET-10-000000?style=for-the-badge" alt=".NET 10">
 </p>
@@ -21,14 +21,14 @@
 
 | | |
 |---|---|
-| **Luces** | Tres pestañas. *Efectos*: 39 escenas listas (Gaming, Calma, Fiesta, Trabajo), 21 animaciones de color (Latido, Policía, Vela, Tormenta, Disco…) y todos los efectos de tu firmware; también creas tus propias animaciones eligiendo colores, duración y transición (se ven con Yokeyz abierto); un toque y cambian el teclado y la barra trasera, y a un lado ajustas brillo, velocidad, dirección y color. *Pintar*: un color por tecla con pincel, relleno, gotero y degradados. *En vivo*: las luces siguen tu música o tu pantalla. |
+| **Luces** | Dos pestañas. *Efectos*: más de 60, separados en **Pasivos** (siempre se mueven solos, incluye 21 animaciones de color como Latido, Policía, Vela o Tormenta), **Reactivos** (se encienden al apretar teclas) y **Con tu PC** (siguen la música que suena o copian el color de tu pantalla). Un toque y cambian el teclado y la barra trasera; a un lado ajustas brillo, velocidad, dirección y color. También creas tus propias animaciones eligiendo colores, duración y transición. *Pintar*: un color por tecla con pincel, relleno, gotero y degradados. |
 | **Teclas** | *Reasignar*: cualquier tecla en cada capa y en Fn, macros, multimedia y ratón. *Magnético*: punto de activación, Rapid Trigger, DKS, Mod-Tap, Toggle, SnapTap y calibración (solo en teclados de efecto Hall). |
 | **Ajustes** | Polling hasta 8000 Hz, antirrebote, reposo y respaldos automáticos. El perfil activo (1–4) se cambia desde la barra lateral. |
 
 <table>
   <tr>
     <td><img src="docs/capturas/escenas-claro.png" alt="Efectos en tema claro"></td>
-    <td><img src="docs/capturas/vivo-oscuro.png" alt="En vivo"></td>
+    <td><img src="docs/capturas/pintar-oscuro.png" alt="Pintar"></td>
   </tr>
   <tr>
     <td><img src="docs/capturas/magnetico-oscuro.png" alt="Magnético"></td>
@@ -42,10 +42,10 @@
 
 ## Instalar
 
-1. Descarga **`Yokeyz-1.3.0-Setup.exe`** de [Releases](../../releases/latest) y ábrelo. No pide permisos de administrador.
+1. Descarga **`Yokeyz-1.4.0-Setup.exe`** de [Releases](../../releases/latest) y ábrelo. No pide permisos de administrador.
 2. Conecta tu teclado por cable y abre Yokeyz. Lo reconoce solo y dibuja su distribución.
 
-¿Prefieres no instalar nada? Descarga **`Yokeyz-1.3.0-portable.zip`**, descomprímelo y abre `Yokeyz.exe`.
+¿Prefieres no instalar nada? Descarga **`Yokeyz-1.4.0-portable.zip`**, descomprímelo y abre `Yokeyz.exe`.
 
 **Requisitos:** Windows 10 u 11 de 64 bits y Microsoft Edge WebView2 (ya viene en Windows 11; el instalador avisa si falta).
 
@@ -59,7 +59,7 @@ Yokeyz detecta el teclado al conectarlo y se adapta a él: dibuja su distribuci�
 - Probado a fondo en el **Attack Shark R85HE** (`3151:5029`, firmware 5.11). En los demás la distribución y los efectos salen del catálogo oficial del fabricante; si algo no coincide, abre un *issue* con el modelo.
 - Si tu teclado no está en el catálogo, Yokeyz lo abre igual con la distribución del R85HE.
 
-Límites del firmware (no de Yokeyz): muchos modelos no guardan animaciones propias dentro del teclado, por eso las animaciones de **En vivo** necesitan la app abierta.
+Límites del firmware (no de Yokeyz): muchos modelos no guardan animaciones propias dentro del teclado, por eso las animaciones de color y los efectos **Con tu PC** necesitan la app abierta.
 
 ## Compilar
 
