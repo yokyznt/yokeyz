@@ -60,7 +60,20 @@ static class EnVivo
             var canal = IniciarAnimacion(cuadros, retraso, a?["canal"]?.GetValue<string>() ?? "auto", Math.Clamp(a?["estilo"]?.GetValue<int>() ?? 0, 0, 2));
             return new { canal, colores = ultimosColores.Select(c => $"#{c.r:x2}{c.g:x2}{c.b:x2}").ToArray(), retrasoMs = retraso };
         };
-        m["vivo.estado"] = _ => new { musica = actual == "musica", pantalla = actual == "pantalla", animacion = actual == "animacion", ganancia, zona };
+        m["vivo.colores"] = a =>
+        {
+            var pasos = a?["pasos"]?.AsArray().Select(x => (c: Luces.DeHex(x?["c"]?.GetValue<string>() ?? "#000000"), ms: Math.Clamp(x?["ms"]?.GetValue<int>() ?? 500, 30, 20000))).ToList() ?? throw new InvalidOperationException("Faltan colores");
+            if (pasos.Count == 0) throw new InvalidOperationException("La animación no tiene colores");
+            IniciarColores(pasos, a?["fundido"]?.GetValue<bool>() ?? true);
+            nombreAnim = a?["nombre"]?.GetValue<string>() ?? "";
+            return new { };
+        };
+        m["vivo.parar"] = a =>
+        {
+            if (a?["restaurar"]?.GetValue<bool>() ?? true) Detener(); else Soltar();
+            return new { };
+        };
+        m["vivo.estado"] = _ => new { musica = actual == "musica", pantalla = actual == "pantalla", animacion = actual == "animacion", nombre = actual == "animacion" ? nombreAnim : "", ganancia, zona };
     }
 
     public static void Cerrar() => Detener();
@@ -74,6 +87,7 @@ static class EnVivo
 
     static void Detener()
     {
+        nombreAnim = "";
         corte?.Cancel();
         corte = null;
         try { captura?.StopRecording(); } catch { }
@@ -107,8 +121,46 @@ static class EnVivo
         new Thread(() => BucleMusica(t, tasa, c.Token)) { IsBackground = true, Name = "musica" }.Start();
     }
 
+    static string nombreAnim = "";
+
+    public static void Soltar()
+    {
+        if (actual == "") return;
+        DetenerSinRestaurar();
+        previo = null;
+    }
+
+    static void IniciarColores(List<((int r, int g, int b) c, int ms)> pasos, bool fundido)
+    {
+        if (actual != "") DetenerSinRestaurar();
+        var t = T();
+        Guardar(t);
+        var p = Luces.LeerCrudo(t, 0x87);
+        Luces.Escribir(t, 0x07, 21, p.vel, Math.Max(p.brillo, 1), 0, 0, 0, 0);
+        actual = "animacion";
+        var c = new CancellationTokenSource();
+        corte = c;
+        int total = pasos.Sum(x => x.ms);
+        new Thread(() =>
+        {
+            var reloj = System.Diagnostics.Stopwatch.StartNew();
+            while (!c.IsCancellationRequested)
+            {
+                long ms = (long)reloj.Elapsed.TotalMilliseconds % total;
+                int k = 0;
+                while (ms >= pasos[k].ms) { ms -= pasos[k].ms; k++; }
+                var a1 = pasos[k].c;
+                var a2 = pasos[(k + 1) % pasos.Count].c;
+                double u = fundido ? (double)ms / pasos[k].ms : 0;
+                try { Mandar(t, new byte[] { 0x0E, (byte)(a1.r + (a2.r - a1.r) * u), (byte)(a1.g + (a2.g - a1.g) * u), (byte)(a1.b + (a2.b - a1.b) * u) }); } catch { break; }
+                Thread.Sleep(25);
+            }
+        }) { IsBackground = true, Name = "colores" }.Start();
+    }
+
     static void DetenerSinRestaurar()
     {
+        nombreAnim = "";
         corte?.Cancel();
         corte = null;
         try { captura?.StopRecording(); } catch { }

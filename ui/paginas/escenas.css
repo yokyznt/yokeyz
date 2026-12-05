@@ -5,7 +5,7 @@
 .esc-barra { display: grid; grid-template-columns: repeat(36, 1fr); gap: 6px; max-width: 760px; margin: 20px auto 0; }
 .esc-barra i { aspect-ratio: 1; max-width: 9px; justify-self: center; width: 100%; border-radius: 50%; background: var(--borde); transition: background-color .08s; }
 .esc-barra-filtros { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; }
-.esc-filtros.sg-control { width: 560px; max-width: 100%; }
+.esc-filtros.sg-control { width: 680px; max-width: 100%; }
 .esc-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 12px; padding-bottom: 28px; }
 .esc-celda { position: relative; min-width: 0; }
 .esc-tarjeta { display: grid; gap: 0; width: 100%; padding: 0; border: 1px solid var(--borde); border-radius: 22px; background: var(--sup); text-align: left; overflow: hidden; transition: border-color .2s, transform .2s var(--curva); }
@@ -22,3 +22,16 @@
 .esc-celda:hover .esc-borrar, .esc-borrar:focus-visible { opacity: 1; }
 .esc-vacio { grid-column: 1 / -1; margin: 8px 0; color: var(--tx-3); }
 @media (prefers-reduced-motion: reduce) { .esc-tarjeta { transition: none; } }
+.esc-crear { border-style: dashed; }
+.esc-mas { display: grid; place-items: center; aspect-ratio: 280 / 116; font: 800 44px/1 var(--puntos, "Geist"); color: var(--tx-3); transition: color .2s; }
+.esc-crear:hover .esc-mas { color: var(--rojo); }
+.an-pasos { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+.an-paso { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid var(--borde-2); background: var(--c, transparent); cursor: pointer; transition: transform .15s var(--curva), box-shadow .15s; }
+.an-paso[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--sup), 0 0 0 4px var(--tx); }
+.an-paso:active { transform: scale(.92); }
+.an-boton { background: transparent; color: var(--tx-2); font: 600 18px/1 var(--mono); display: grid; place-items: center; }
+.an-boton:hover { color: var(--tx); border-color: var(--tx-3); }
+.an-paso:focus-visible { outline: 2px solid var(--rojo); outline-offset: 3px; }
+.an-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.an-botones .primario { margin-left: auto; }
+.an-nombre { width: 100%; box-sizing: border-box; }

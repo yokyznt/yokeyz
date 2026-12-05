@@ -79,6 +79,7 @@ static class Ajustes
         m["ajustes.poner"] = a => { var t = T(); Respaldo.Automatico(t); Poner(t, a); return new { }; };
         m["perfil.poner"] = a =>
         {
+            EnVivo.Soltar();
             int n = a?["n"]?.GetValue<int>() ?? -1;
             if (n < 0 || n > 3) throw new InvalidOperationException("Perfil inválido");
             T().Enviar(new byte[] { 0x04, (byte)n });
