@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/descargar-v1.4.0-000000?style=for-the-badge&labelColor=d71921" alt="Descargar"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/descargar-v1.4.3-000000?style=for-the-badge&labelColor=d71921" alt="Descargar"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-000000?style=for-the-badge" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/.NET-10-000000?style=for-the-badge" alt=".NET 10">
 </p>
@@ -23,7 +23,7 @@
 |---|---|
 | **Luces** | Dos pestañas. *Efectos*: más de 60, separados en **Pasivos** (siempre se mueven solos, incluye 21 animaciones de color como Latido, Policía, Vela o Tormenta), **Reactivos** (se encienden al apretar teclas) y **Con tu PC** (siguen la música que suena o copian el color de tu pantalla). Un toque y cambian el teclado y la barra trasera; a un lado ajustas brillo, velocidad, dirección y color. También creas tus propias animaciones eligiendo colores, duración y transición. *Pintar*: un color por tecla con pincel, relleno, gotero y degradados. |
 | **Teclas** | *Reasignar*: cualquier tecla en cada capa y en Fn, macros, multimedia y ratón. *Magnético*: punto de activación, Rapid Trigger, DKS, Mod-Tap, Toggle, SnapTap y calibración (solo en teclados de efecto Hall). |
-| **Ajustes** | Polling hasta 8000 Hz, antirrebote, reposo y respaldos automáticos. El perfil activo (1–4) se cambia desde la barra lateral. |
+| **Ajustes** | Polling hasta 8000 Hz, antirrebote, reposo, respaldos automáticos y **Evitar teclas fantasma**, que Yokeyz deja encendido: sin él, los teclados magnéticos con actuación muy baja (0.1 mm) se pulsan solos al cambiar las luces. El perfil activo (1–4) se cambia desde la barra lateral. |
 
 <table>
   <tr>
@@ -42,10 +42,10 @@
 
 ## Instalar
 
-1. Descarga **`Yokeyz-1.4.0-Setup.exe`** de [Releases](../../releases/latest) y ábrelo. No pide permisos de administrador.
+1. Descarga **`Yokeyz-1.4.3-Setup.exe`** de [Releases](../../releases/latest) y ábrelo. No pide permisos de administrador.
 2. Conecta tu teclado por cable y abre Yokeyz. Lo reconoce solo y dibuja su distribución.
 
-¿Prefieres no instalar nada? Descarga **`Yokeyz-1.4.0-portable.zip`**, descomprímelo y abre `Yokeyz.exe`.
+¿Prefieres no instalar nada? Descarga **`Yokeyz-1.4.3-portable.zip`**, descomprímelo y abre `Yokeyz.exe`.
 
 **Requisitos:** Windows 10 u 11 de 64 bits y Microsoft Edge WebView2 (ya viene en Windows 11; el instalador avisa si falta).
 

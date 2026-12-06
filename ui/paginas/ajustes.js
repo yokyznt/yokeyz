@@ -42,7 +42,7 @@
             App.rango('Estabilidad del Rapid Trigger', { min: 0, max: 125, paso: 25, valor: a.rtEstabilidad, formato: x => x + ' ms', alCambiar: x => poner({ rtEstabilidad: x }) }),
             h('div', { class: 'separa-control' }),
             App.interruptor('WASD funciona como flechas', a.wasd, x => poner({ wasd: x })),
-            App.interruptor('Evitar toques accidentales', a.antiToque, x => poner({ antiToque: x })))),
+            App.interruptor('Evitar teclas fantasma (recomendado)', a.antiToque, x => { try { localStorage.setItem('yk-antifantasma', x ? 'si' : 'no'); } catch (e) { } poner({ antiToque: x }); }))),
         h('div', { class: 'columna' },
           App.bloque('Reposo', null, null,
             App.rango('Apagar luces tras', { min: 1, max: 120, valor: Math.max(1, a.sueno.min), formato: x => x + ' min', alCambiar: x => poner({ sueno: { min: x } }) }),
