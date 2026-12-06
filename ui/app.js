@@ -231,8 +231,18 @@
     return true;
   }
 
+  async function antiFantasma() {
+    try {
+      if (!conectado || (modelo && modelo.magnetico === false) || localStorage.getItem('yk-antifantasma') === 'no') return;
+      const aj = await llamar('ajustes.leer');
+      if (!aj.antiToque) await llamar('ajustes.poner', { antiToque: true });
+    } catch (x) { }
+  }
+
   async function ponerConexion(si, e) {
+    const antes = conectado;
     conectado = si;
+    if (si && !antes) setTimeout(antiFantasma, 800);
     if (si) {
       try { e = e || await yk.llamar('estado'); if (await cargarModelo(e) && actual) ir(actual === 'magnetico' && !modelo.magnetico ? 'teclas' : actual); } catch (x) { }
     }
@@ -250,6 +260,7 @@
         if (i === n) return;
         await llamar('perfil.poner', { n: i }, { guardar: true });
         pintarPerfil(i);
+        antiFantasma();
         aviso('Perfil ' + (i + 1) + ' activo');
         if (actual) ir(actual);
       }
