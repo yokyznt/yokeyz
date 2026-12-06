@@ -48,17 +48,19 @@
       return modelo;
     }
     const m = {
-      'estado': () => ({ conectado: true, modelo: 'Attack Shark R85HE', version: '5.11', perfil: estado.perfil, simulado: true }),
+      'estado': () => ({ conectado: true, modelo: '', id: Number(localStorage.getItem('yk-sim-id') || 3123), version: '5.11', perfil: estado.perfil, simulado: true }),
       'perfil.poner': a => { estado.perfil = a.n; estado.ajustes.perfil = a.n; return {}; },
       'luces.leer': () => ({ ...estado.luz, lateral: { ...estado.lateral } }),
-      'luces.poner': a => { Object.assign(estado.luz, a); return {}; },
+      'luces.poner': a => { estado.vivo = { musica: false, pantalla: false, animacion: false }; Object.assign(estado.luz, a); return {}; },
       'luces.lateral': a => { Object.assign(estado.lateral, a); return {}; },
       'pintar.leer': a => ({ colores: estado.capas[a.capa || 0].slice() }),
       'pintar.poner': a => { estado.capas[a.capa] = a.colores.slice(); estado.luz.modo = 13; estado.luz.capa = a.capa; return {}; },
       'anim.limites': () => ({ cuadrosMax: 255, retrasoMinMs: 10, retrasoMaxMs: 5000 }),
       'vivo.animacion': a => { estado.vivo = { musica: false, pantalla: false, animacion: !!a.activo }; return a.canal === 'color' ? { canal: 'color', colores: ['#ff0040', '#ffb000', '#00e070', '#0080ff'], retrasoMs: a.retrasoMs || 80 } : { canal: 'barras' }; },
-      'vivo.musica': a => { estado.vivo = { musica: !!a.activo, pantalla: false }; return {}; },
-      'vivo.pantalla': a => { estado.vivo = { musica: false, pantalla: !!a.activo }; return {}; },
+      'vivo.musica': a => { estado.vivo = { musica: !!a.activo, pantalla: false, estilo: a.estilo || 0, ganancia: a.ganancia || 1 }; return {}; },
+      'vivo.pantalla': a => { estado.vivo = { musica: false, pantalla: !!a.activo, zona: a.zona || 'todo' }; return {}; },
+      'vivo.colores': a => { estado.vivo = { musica: false, pantalla: false, animacion: true, nombre: a.nombre || '' }; estado.luz.modo = 21; return {}; },
+      'vivo.parar': () => { estado.vivo = { musica: false, pantalla: false, animacion: false }; return {}; },
       'vivo.estado': () => ({ ...estado.vivo }),
       'teclas.leer': a => ({ matriz: estado.matriz[a.capa || 0].map(v => v.slice()) }),
       'teclas.poner': a => { a.cambios.forEach(c => { estado.matriz[a.capa][c.i] = c.valor.slice(); }); return {}; },

@@ -1,13 +1,19 @@
 (function () {
   const Paginas = window.Paginas = window.Paginas || {};
-  const ORDEN = ['inicio', 'luces', 'pintar', 'animaciones', 'vivo', 'teclas', 'magnetico', 'ajustes'];
+  const GRUPOS = [
+    { id: 'luces', titulo: 'Luces', subs: [['escenas', 'Efectos'], ['pintar', 'Pintar']] },
+    { id: 'teclas', titulo: 'Teclas', subs: [['teclas', 'Reasignar'], ['magnetico', 'Magnético']] },
+    { id: 'ajustes', titulo: 'Ajustes', subs: [['ajustes', 'Ajustes']] }
+  ];
+  const grupoDe = id => GRUPOS.find(g => g.subs.some(s => s[0] === id));
+  const subsVisibles = g => g.subs.filter(([id]) => Paginas[id] && !(id === 'magnetico' && modelo && modelo.magnetico === false));
   const $ = (s, r) => (r || document).querySelector(s);
 
   const ICONOS = {
     inicio: '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5H9v5H5a1 1 0 0 1-1-1z"/>',
     luces: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
     pintar: '<path d="M14.5 4.5 19.5 9.5 10 19H5v-5z"/><path d="M12.5 6.5 17.5 11.5"/>',
-    animaciones: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',
+    escenas: '<circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>',
     vivo: '<path d="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2"/>',
     teclas: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
     magnetico: '<path d="M6 4v8a6 6 0 0 0 12 0V4"/><path d="M6 8h4M14 8h4"/>',
@@ -162,17 +168,22 @@
     if (!Paginas[id]) return;
     if (actual && Paginas[actual] && Paginas[actual].desmontar) { try { Paginas[actual].desmontar(); } catch (e) { console.error(e); } }
     actual = id;
-    nav().querySelectorAll('button').forEach(b => { if (b.dataset.id !== id) b.removeAttribute('aria-current'); else b.setAttribute('aria-current', 'page'); });
+    const g = grupoDe(id);
+    nav().querySelectorAll('button').forEach(b => { if (b.dataset.id !== g.id) b.removeAttribute('aria-current'); else b.setAttribute('aria-current', 'page'); });
     moverPildora();
     const p = Paginas[id];
-    $('#titulo').textContent = p.titulo;
-    $('#subtitulo').textContent = p.ayuda || '';
+    $('#titulo').textContent = g.titulo;
+    const sub = $('#subtitulo');
+    sub.innerHTML = '';
+    const subs = subsVisibles(g);
+    if (subs.length > 1) sub.append(...subs.map(([s, n]) => h('button', { type: 'button', class: 'sub', 'aria-current': s === id ? 'page' : null, onclick: () => ir(s) }, n)));
     $('#acciones').innerHTML = '';
     const v = $('#vista');
     v.innerHTML = '';
     v.classList.remove('entra'); void v.offsetWidth; v.classList.add('entra');
     $('#principal').scrollTop = 0;
     try { await p.montar(v, $('#acciones')); } catch (e) { console.error(e); v.append(h('div', { class: 'no-pagina' }, e.message || 'No se pudo cargar')); }
+    if (App._ultimo) App._ultimo[g.id] = id;
     try { localStorage.setItem('yk-pagina', id); } catch (e) { }
   }
 
@@ -199,11 +210,50 @@
     t.ready.then(() => document.documentElement.animate({ clipPath: ['circle(0 at ' + x + 'px ' + y + 'px)', 'circle(' + rad + 'px at ' + x + 'px ' + y + 'px)'] }, { duration: 520, easing: 'cubic-bezier(.22,1,.36,1)', pseudoElement: '::view-transition-new(root)' }));
   }
 
-  function ponerConexion(si) {
+  let base = null, catalogo = null, idModelo = null;
+  async function cargarModelo(e) {
+    if (!base) base = await (await fetch('data/r85he.json')).json();
+    if (!catalogo) catalogo = (await (await fetch('data/dispositivos.json')).json()).dispositivos;
+    const id = e && e.id ? Number(e.id) : 3123;
+    if (id === idModelo && modelo) return false;
+    const x = catalogo[id];
+    let nuevo;
+    if (id === 3123 || !x) {
+      const r = catalogo[3123] || {};
+      nuevo = Object.assign({}, base, {
+        id, nombre: x ? x.n : 'Teclado ' + id, modelo: x ? [x.c, x.n].filter(Boolean).join(' ') : 'Teclado RongYuan ' + id,
+        magnetico: x ? x.mag : true, barra: x ? x.lado : true, efectos: (x || r).efectos, lateral: (x || r).lateral, capas: (x || r).capas || 4, desconocido: !x
+      });
+    } else nuevo = Geometria.crear(x, id);
+    modelo = nuevo; idModelo = id;
+    Anim.configurar(modelo);
+    moverPildora();
+    return true;
+  }
+
+  async function ponerConexion(si, e) {
     conectado = si;
+    if (si) {
+      try { e = e || await yk.llamar('estado'); if (await cargarModelo(e) && actual) ir(actual === 'magnetico' && !modelo.magnetico ? 'teclas' : actual); } catch (x) { }
+    }
     const c = $('#conexion');
     c.innerHTML = '';
-    c.append(h('span', { class: 'punto ' + (si ? 'si' : 'no') }), h('span', {}, si ? (yk.real ? 'R85HE conectado' : 'Demostración') : 'Sin teclado'));
+    c.append(h('span', { class: 'punto ' + (si ? 'si' : 'no') }), h('span', {}, si ? (yk.real ? (modelo ? modelo.nombre : 'Teclado') + ' conectado' : 'Demostración') : 'Sin teclado'));
+  }
+
+  function pintarPerfil(n) {
+    const caja = $('#perfil');
+    caja.innerHTML = '';
+    caja.append(h('span', { class: 'perfil-t' }, 'Perfil'), ...[0, 1, 2, 3].map(i => h('button', {
+      type: 'button', class: 'perfil-n', 'aria-pressed': i === n ? 'true' : 'false', 'aria-label': 'Perfil ' + (i + 1), title: 'Perfil ' + (i + 1),
+      onclick: async () => {
+        if (i === n) return;
+        await llamar('perfil.poner', { n: i }, { guardar: true });
+        pintarPerfil(i);
+        aviso('Perfil ' + (i + 1) + ' activo');
+        if (actual) ir(actual);
+      }
+    }, String(i + 1))));
   }
 
   async function iniciar() {
@@ -211,24 +261,28 @@
     try { t = localStorage.getItem('yk-tema') || 'oscuro'; } catch (e) { }
     tema(t);
     $('#tema').addEventListener('click', cambiarTema);
-    modelo = await (await fetch('data/r85he.json')).json();
-    Anim.configurar(modelo);
-    for (const id of ORDEN) {
-      const p = Paginas[id];
-      if (!p) continue;
-      nav().append(h('button', { type: 'button', 'data-id': id, onclick: () => ir(id) }, svg(ICONOS[id] || p.icono || ''), h('span', {}, p.titulo)));
+    await cargarModelo(null);
+    const ultimo = {};
+    for (const g of GRUPOS) {
+      nav().append(h('button', { type: 'button', 'data-id': g.id, onclick: () => ir(ultimo[g.id] && Paginas[ultimo[g.id]] ? ultimo[g.id] : g.subs[0][0]) }, svg(ICONOS[g.id] || ''), h('span', {}, g.titulo)));
     }
+    App._ultimo = ultimo;
     yk.on('conexion', d => {
       const antes = conectado;
       ponerConexion(d.conectado);
       if (d.conectado && !antes && actual && Paginas[actual] && Paginas[actual].alConectar) Paginas[actual].alConectar();
     });
     yk.on('guardando', d => $('#guardando').classList.toggle('si', !!d.activo));
-    yk.llamar('estado').then(e => ponerConexion(e.conectado)).catch(() => ponerConexion(false));
+    const est = await yk.llamar('estado').catch(() => null);
+    if (est && est.conectado) await cargarModelo(est).catch(() => { });
+    ponerConexion(!!(est && est.conectado), est);
     addEventListener('resize', moverPildora);
-    let inicio = 'inicio';
-    try { inicio = localStorage.getItem('yk-pagina') || 'inicio'; } catch (e) { }
-    await ir(Paginas[inicio] ? inicio : 'inicio');
+    pintarPerfil(est && est.perfil || 0);
+    yk.on('perfil', x => pintarPerfil(x.n));
+    let inicio = 'escenas';
+    try { inicio = localStorage.getItem('yk-pagina') || 'escenas'; } catch (e) { }
+    if (!grupoDe(inicio) || !Paginas[inicio] || (inicio === 'magnetico' && modelo.magnetico === false)) inicio = 'escenas';
+    await ir(inicio);
     requestAnimationFrame(() => { $('.nav-pildora').classList.add('lista'); });
   }
 

@@ -127,7 +127,11 @@ sealed class Ventana : Form
         {
             Teclado? nuevo = null;
             bool perdido = false;
-            if (actual == null) nuevo = Teclado.Abrir();
+            if (actual == null)
+            {
+                nuevo = Teclado.Abrir();
+                try { nuevo?.Enviar(new byte[] { 0x1B, 0 }); } catch { }
+            }
             else if (actual.Pedir(new byte[] { 0x84 }) == null) perdido = true;
             BeginInvoke(() =>
             {
@@ -210,6 +214,7 @@ sealed class Ventana : Form
     {
         reloj.Stop();
         try { Modulos.Cerrar(); } catch { }
+        try { teclado?.Enviar(new byte[] { 0x1B, 0 }); } catch { }
         Soltar();
         base.OnFormClosing(e);
     }

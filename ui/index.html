@@ -8,12 +8,15 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="extra.css">
 <link rel="stylesheet" href="anim/anim.css">
+<link rel="stylesheet" href="paginas/escenas.css">
+<link rel="stylesheet" href="nothing.css">
 </head>
 <body>
 <div class="app">
   <aside class="lateral">
     <div class="marca"><span class="logo"></span>Yokeyz</div>
     <nav class="nav" id="nav"><span class="nav-pildora" aria-hidden="true"></span></nav>
+    <div class="perfil-lat" id="perfil"></div>
     <div class="lateral-pie">
       <div class="conexion" id="conexion"><span class="punto"></span><span>Buscando</span></div>
       <button class="redondo" id="tema" type="button" aria-label="Cambiar a tema claro" title="Cambiar a tema claro">
@@ -22,7 +25,7 @@
     </div>
   </aside>
   <main class="principal" id="principal">
-    <header class="cabeza"><div><h1 id="titulo"></h1><p id="subtitulo"></p></div><div class="acciones" id="acciones"></div></header>
+    <header class="cabeza"><div><h1 id="titulo"></h1><nav class="subnav" id="subtitulo" aria-label="Secciones"></nav></div><div class="acciones" id="acciones"></div></header>
     <section class="vista" id="vista"></section>
   </main>
 </div>
@@ -33,12 +36,11 @@
 <script src="teclado.js"></script>
 <script src="anim/motor.js"></script>
 <script src="anim/firmware.js"></script>
+<script src="geometria.js"></script>
 <script src="app.js"></script>
-<script src="paginas/inicio.js"></script>
 <script src="paginas/luces.js"></script>
 <script src="paginas/pintar.js"></script>
-<script src="paginas/animaciones.js"></script>
-<script src="paginas/vivo.js"></script>
+<script src="paginas/escenas.js"></script>
 <script src="paginas/teclas.js"></script>
 <script src="paginas/magnetico.js"></script>
 <script src="paginas/ajustes.js"></script>

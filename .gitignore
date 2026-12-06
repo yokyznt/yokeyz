@@ -5,3 +5,6 @@ publish/
 docs/research/ref-linux/
 scratch/
 tests/escrituras/salida/
+dist/
+docs/research/CommonKBRY5088.js
+docs/research/teclas_js.txt
