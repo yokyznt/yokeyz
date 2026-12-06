@@ -24,6 +24,8 @@ sealed class Ventana : Form
     {
         this.args = args;
         dev = args.Contains("--dev");
+        var hilo = SynchronizationContext.Current;
+        if (!dev && !args.Contains("--prueba")) Actualizador.Iniciar("yokeyz-pc", () => hilo?.Post(_ => Application.Exit(), null));
         Text = "Yokeyz";
         try { Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!); } catch { }
         AutoScaleMode = AutoScaleMode.Dpi;
