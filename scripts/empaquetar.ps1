@@ -1,6 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot -Parent
-$version = '1.4.1'
+$version = '1.4.2'
 $dist = Join-Path $raiz 'dist'
 $carpeta = Join-Path $dist 'Yokeyz'
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -38,7 +38,7 @@ https://github.com/yokyznt/yokeyz
 Set-Content -Path (Join-Path $carpeta 'LEEME.txt') -Value $leeme -Encoding UTF8
 
 $zip = Join-Path $dist "Yokeyz-$version-portable.zip"
-Add-Type -AssemblyName System.IO.Compression.FileSystem
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($carpeta, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
 
 if (-not (Test-Path $zip)) { throw 'No se pudo crear el zip' }
