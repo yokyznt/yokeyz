@@ -89,7 +89,8 @@
       'respaldo.restaurar': () => ({}),
       'datos.leer': a => estado.datos[a.nombre] ?? JSON.parse(localStorage.getItem('yk-' + a.nombre) || 'null'),
       'datos.guardar': a => { estado.datos[a.nombre] = a.valor; localStorage.setItem('yk-' + a.nombre, JSON.stringify(a.valor)); return {}; },
-      'ventana.tema': () => ({})
+      'ventana.tema': () => ({}),
+      'ventana.accion': () => ({})
     };
     return async (metodo, args) => {
       await cargar();

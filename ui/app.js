@@ -198,6 +198,18 @@
     yk.llamar('ventana.tema', { tema: t }).catch(() => { });
   }
 
+  document.querySelectorAll('[data-ventana]').forEach(b => b.addEventListener('click', () => yk.llamar('ventana.accion', { accion: b.dataset.ventana }).catch(() => { })));
+  document.addEventListener('mousedown', e => {
+    if (e.button !== 0 || !e.target.closest('.cabeza, .lateral') || e.target.closest('button, input, select, textarea, a, label, [role="button"], [role="radio"], [role="tab"], .nav, .perfil-lat, .subnav, .acciones')) return;
+    e.preventDefault();
+    yk.llamar('ventana.accion', { accion: 'mover' }).catch(() => { });
+  });
+  yk.on('maximizada', si => {
+    document.documentElement.classList.toggle('max', !!si);
+    const b = document.querySelector('[data-ventana="max"]'), t = si ? 'Restaurar' : 'Maximizar';
+    if (b) { b.title = t; b.setAttribute('aria-label', t); }
+  });
+
   function cambiarTema() {
     const b = $('#tema');
     const nuevo = document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro';

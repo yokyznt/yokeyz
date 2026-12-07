@@ -50,12 +50,78 @@ sealed class Ventana : Form
 
     protected override bool ShowWithoutActivation => args.Contains("--pasivo");
 
+    bool maxAvisado;
+    long ultimoMover;
+
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
         int on = 1;
         DwmSetWindowAttribute(Handle, 20, ref on, 4);
+        SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x37);
     }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        bool max = WindowState == FormWindowState.Maximized;
+        if (max == maxAvisado) return;
+        maxAvisado = max;
+        Emitir("maximizada", max);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x83 && m.WParam != IntPtr.Zero)
+        {
+            var antes = Marshal.PtrToStructure<RECT>(m.LParam);
+            base.WndProc(ref m);
+            var r = Marshal.PtrToStructure<RECT>(m.LParam);
+            if (IsZoomed(Handle))
+            {
+                int b = r.Left - antes.Left;
+                r = new RECT { Left = antes.Left + b, Top = antes.Top + b, Right = antes.Right - b, Bottom = antes.Bottom - b };
+            }
+            else r.Top = antes.Top;
+            Marshal.StructureToPtr(r, m.LParam, false);
+            m.Result = IntPtr.Zero;
+            return;
+        }
+        base.WndProc(ref m);
+    }
+
+    void AccionVentana(string? accion, bool presionado)
+    {
+        switch (accion)
+        {
+            case "min": WindowState = FormWindowState.Minimized; break;
+            case "max": WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized; break;
+            case "cerrar": Close(); break;
+            case "mover":
+                if (!presionado) break;
+                long ahora = Environment.TickCount64;
+                if (ahora - ultimoMover < SystemInformation.DoubleClickTime)
+                {
+                    ultimoMover = 0;
+                    WindowState = WindowState == FormWindowState.Maximized ? FormWindowState.Normal : FormWindowState.Maximized;
+                }
+                else
+                {
+                    ultimoMover = ahora;
+                    var cur = Cursor.Position;
+                    ReleaseCapture();
+                    PostMessage(Handle, 0xA1, (IntPtr)2, (IntPtr)((cur.Y << 16) | (cur.X & 0xFFFF)));
+                }
+                break;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr d, int x, int y, int cx, int cy, uint f);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
 
@@ -75,6 +141,13 @@ sealed class Ventana : Form
             var tmp = f + ".tmp";
             File.WriteAllText(tmp, a?["valor"]?.ToJsonString() ?? "null");
             File.Move(tmp, f, true);
+            return new { };
+        };
+        metodos["ventana.accion"] = a =>
+        {
+            var accion = a?["accion"]?.GetValue<string>();
+            bool presionado = (GetAsyncKeyState(SystemInformation.MouseButtonsSwapped ? 2 : 1) & 0x8000) != 0;
+            BeginInvoke(() => AccionVentana(accion, presionado));
             return new { };
         };
         metodos["ventana.tema"] = a =>
