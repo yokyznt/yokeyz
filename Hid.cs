@@ -176,8 +176,16 @@ sealed class Teclado : IDisposable
     }
 }
 
+record InfoHid(string Ruta, ushort Vid, ushort Pid, ushort Up, ushort U, string Producto);
+
 static class Nativo
 {
+    static bool EsVidDe(string ruta, Func<ushort, bool> vid)
+    {
+        int i = ruta.IndexOf("vid_", StringComparison.OrdinalIgnoreCase);
+        return i >= 0 && i + 8 <= ruta.Length && ushort.TryParse(ruta.AsSpan(i + 4, 4), System.Globalization.NumberStyles.HexNumber, null, out var v) && vid(v);
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     struct SpDid { public int cbSize; public Guid g; public int flags; public IntPtr r; }
 
@@ -206,13 +214,20 @@ static class Nativo
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern SafeFileHandle CreateFile(string n, uint a, uint s, IntPtr sec, uint c, uint f, IntPtr t);
     [DllImport("kernel32.dll", SetLastError = true)] public static extern bool ReadFile(SafeFileHandle h, byte[] b, int n, out int leidos, IntPtr o);
     [DllImport("kernel32.dll")] public static extern bool CancelIoEx(SafeFileHandle? h, IntPtr o);
+    [DllImport("hid.dll", CharSet = CharSet.Unicode)] static extern bool HidD_GetProductString(SafeFileHandle h, char[] b, int n);
+
+    public static SafeFileHandle AbrirAsincrono(string ruta) =>
+        CreateFile(ruta, 0xC0000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero);
 
     public static SafeFileHandle Abrir(string ruta, bool leer = false) =>
         CreateFile(ruta, leer ? 0xC0000000 : 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
 
-    public static List<(string ruta, ushort vid, ushort pid, ushort up, ushort u)> Listar()
+    public static List<(string ruta, ushort vid, ushort pid, ushort up, ushort u)> Listar() =>
+        ListarTodo(v => Teclado.Vids.Contains(v)).Select(x => (x.Ruta, x.Vid, x.Pid, x.Up, x.U)).ToList();
+
+    public static List<InfoHid> ListarTodo(Func<ushort, bool>? vid = null)
     {
-        var res = new List<(string, ushort, ushort, ushort, ushort)>();
+        var res = new List<InfoHid>();
         HidD_GetHidGuid(out var g);
         var set = SetupDiGetClassDevs(ref g, IntPtr.Zero, IntPtr.Zero, 0x12);
         try
@@ -227,7 +242,7 @@ static class Nativo
                     Marshal.WriteInt32(det, IntPtr.Size == 8 ? 8 : 6);
                     if (!SetupDiGetDeviceInterfaceDetail(set, ref did, det, req, out _, IntPtr.Zero)) continue;
                     var ruta = Marshal.PtrToStringUni(det + 4)!;
-                    if (!Teclado.Vids.Any(v => ruta.Contains($"vid_{v:x4}", StringComparison.OrdinalIgnoreCase))) continue;
+                    if (vid != null && !EsVidDe(ruta, vid)) continue;
                     using var h = CreateFile(ruta, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
                     if (h.IsInvalid) continue;
                     var at = new Atributos { Size = Marshal.SizeOf<Atributos>() };
@@ -239,7 +254,9 @@ static class Nativo
                         if (HidP_GetCaps(pp, ref c) == 0x110000) { up = c.UsagePage; u = c.Usage; }
                         HidD_FreePreparsedData(pp);
                     }
-                    res.Add((ruta, at.VendorID, at.ProductID, up, u));
+                    var nb = new char[128];
+                    var producto = HidD_GetProductString(h, nb, nb.Length * 2) ? new string(nb).TrimEnd('\0').Trim() : "";
+                    res.Add(new InfoHid(ruta, at.VendorID, at.ProductID, up, u, producto));
                 }
                 finally { Marshal.FreeHGlobal(det); }
             }
