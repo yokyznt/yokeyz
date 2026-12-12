@@ -16,6 +16,9 @@
     <ProjectReference Include="../../Yokeyz.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="datos/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>
