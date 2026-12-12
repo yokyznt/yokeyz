@@ -44,6 +44,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="tests\**;docs\**;scripts\**" />
+    <InternalsVisibleTo Include="Yokeyz.Tests" />
     <Content Include="ui\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
