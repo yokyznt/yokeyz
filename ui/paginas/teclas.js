@@ -34,6 +34,7 @@
     if (!v) return '';
     const [a, b, c, d] = v;
     if (a === 0 && b === 0 && d === 0 && (c === 0 || c === 3)) return '—';
+    if (a === 254) return 'QMK 0x' + ((b << 8) | c).toString(16).toUpperCase().padStart(4, '0');
     const t = T.find(t => t.v.join() === v.join());
     if (t) return t.n;
     if (EXTRA[v.join()]) return EXTRA[v.join()];

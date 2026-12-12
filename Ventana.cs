@@ -245,7 +245,7 @@ sealed class Ventana : Form
         fijos["teclados.elegir"] = a =>
         {
             var clave = a?["clave"]?.GetValue<string>() ?? throw new InvalidOperationException("Falta la clave");
-            if (disp?.Origen.Clave == clave) return new { };
+            if (disp?.Origen.Clave == clave && a?["reabrir"]?.GetValue<bool>() != true) return new { };
             var c = Detector.Listar().FirstOrDefault(x => x.Clave == clave) ?? throw new InvalidOperationException("Ese teclado ya no está conectado");
             Invoke(() => { CerrarActual(); });
             var nuevo = Preparar(Detector.Abrir(c)) ?? throw new InvalidOperationException("No se pudo abrir " + c.Nombre);
@@ -300,6 +300,7 @@ sealed class Ventana : Form
                 if (c != null) nuevo = Preparar(Detector.Abrir(c));
             }
             else if (actual is DispositivoRongYuan r && r.Teclado.Pedir(new byte[] { 0x84 }) == null) perdido = true;
+            else if (actual is IVigilable v && !v.Vivo()) perdido = true;
             BeginInvoke(() =>
             {
                 vigilando = false;

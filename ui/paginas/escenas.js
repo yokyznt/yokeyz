@@ -169,10 +169,10 @@
       if (!Array.isArray(propias)) propias = [];
       const caps = App.caps();
       const fw = caps.lucesFirmware !== false, stream = caps.lucesStream !== false;
+      const ev = stream ? await App.llamar('vivo.estado').catch(() => ({})) : {};
       let l = fw ? await App.llamar('luces.leer') : { modo: 0, velocidad: 2, brillo: 4, color: '#ffffff', arcoiris: false };
       let s = Object.assign({ modo: 0, velocidad: 2, brillo: 4, color: '#ffffff', arcoiris: false }, l.lateral || {});
       delete l.lateral;
-      const ev = await App.llamar('vivo.estado').catch(() => ({}));
       let vivoAnim = ev.animacion && ev.nombre ? [...propias, ...ANIMADAS].find(x => x.anim && x.n === ev.nombre) || null : null;
       let pcAct = ev.musica ? PC.find(p => p.pc.tipo === 'musica' && p.pc.estilo === (ev.estilo || 0)) : ev.pantalla ? PC.find(p => p.pc.tipo === 'pantalla' && p.pc.zona === (ev.zona || 'todo')) : null;
       let velA = 2, editor = null, ganancia = ev.ganancia || 1;
@@ -398,7 +398,7 @@
       }
       async function detenerAnim() {
         vivoAnim = null; pcAct = null; activa = null;
-        await App.llamar('vivo.parar', { restaurar: true }).catch(() => { });
+        if (stream) await App.llamar('vivo.parar', { restaurar: true }).catch(() => { });
         l = fw ? await App.llamar('luces.leer') : l;
         Object.assign(s, l.lateral || {});
         delete l.lateral;

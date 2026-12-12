@@ -32,12 +32,26 @@
             }, 'chico'))));
         });
       }
+      const importarVia = () => {
+        const entrada = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' } });
+        entrada.addEventListener('change', async () => {
+          const f = entrada.files && entrada.files[0];
+          if (!f) return;
+          try {
+            const r = await App.llamar('via.importar', { json: await f.text() });
+            await App.llamar('teclados.elegir', { clave: r.clave, reabrir: true });
+            App.aviso('Definición importada');
+            location.reload();
+          } catch (x) { App.aviso(x.message || 'No se pudo importar'); }
+        });
+        return h('span', {}, entrada, App.boton('Importar JSON', () => entrada.click(), 'primario chico'));
+      };
       v.append(h('div', { class: 'datos aj-datos' },
         dato('Teclado', md.nombre || 'Teclado'),
         dato('Firmware', e.version || '—'),
         dato('Teclas', String(md.teclas.length))),
         !conAjustes ? h('div', { class: 'dos-iguales' }, h('div', { class: 'columna' },
-          conRespaldos ? App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista) : App.bloque('Este teclado', 'Este teclado no tiene ajustes internos que Yokeyz pueda cambiar.', null))) :
+          e.modelo && e.modelo.sinDefinicion ? App.bloque('Definición VIA', 'Yokeyz no encontró el mapa de este teclado. Importa el JSON de VIA de tu teclado (lo da el fabricante o está en github.com/the-via/keyboards).', [importarVia()]) : conRespaldos ? App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista) : App.bloque('Este teclado', 'Este teclado no tiene ajustes internos que Yokeyz pueda cambiar.', null))) :
         h('div', { class: 'dos-iguales' },
         h('div', { class: 'columna' },
           App.bloque('Polling', null, [hz], polling),

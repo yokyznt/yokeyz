@@ -4,7 +4,8 @@ static class Detector
 {
     public static readonly IReadOnlyList<IControlador> Controladores = new List<IControlador>
     {
-        new ControladorRongYuan()
+        new ControladorRongYuan(),
+        new ControladorVia()
     };
 
     public static List<Candidato> Listar() => Listar(Controladores);
