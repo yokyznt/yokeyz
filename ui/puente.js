@@ -74,6 +74,8 @@
         ? ({ conectado: true, modelo: '', id: Number(localStorage.getItem('yk-sim-id') || 3123), version: '5.11', perfil: estado.perfil, simulado: true, familia, clave: CLAVES_SIM.rongyuan })
         : ({ conectado: true, id: 0, version: familia === 'via' ? 'VIA 12' : '', perfil: 0, simulado: true, familia, clave: CLAVES_SIM[familia], modelo: { familia, nombre: NOMBRES_SIM[familia], modelo: NOMBRES_SIM[familia], aviso: familia === 'lamparray' ? 'Las luces se controlan mientras Yokeyz está al frente' : '', caps: capsSim() } }),
       'teclados.lista': () => [familia, familia === 'rongyuan' ? 'via' : 'rongyuan'].map(f => ({ familia: f, clave: CLAVES_SIM[f], nombre: NOMBRES_SIM[f], vid: 0, pid: 0, actual: f === familia })),
+      'teclados.openrgb': () => ({ activo: familia === 'openrgb' }),
+      'ventana.enlace': () => ({}),
       'teclados.elegir': a => { const f = Object.keys(CLAVES_SIM).find(k => CLAVES_SIM[k] === a.clave); if (!f) throw new Error('Ese teclado ya no está conectado'); familia = f; try { localStorage.setItem('yk-sim-familia', f); } catch (e) { } return {}; },
       'perfil.poner': a => { estado.perfil = a.n; estado.ajustes.perfil = a.n; return {}; },
       'luces.leer': () => ({ ...estado.luz, lateral: { ...estado.lateral } }),

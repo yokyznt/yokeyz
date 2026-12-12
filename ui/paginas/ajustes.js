@@ -67,6 +67,10 @@
             App.rango('Reposo profundo tras', { min: 1, max: 240, valor: Math.max(1, a.sueno.profundoMin), formato: x => x + ' min', alCambiar: x => poner({ sueno: { profundoMin: x } }) })),
           App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista))));
       if (conRespaldos) pintarRespaldos();
+      if ((e.familia || 'rongyuan') !== 'rongyuan') App.llamar('teclados.openrgb').then(r => {
+        if (r && r.activo) return;
+        v.append(h('div', { class: 'dos-iguales' }, App.bloque('Más teclados', 'Con OpenRGB (gratis) Yokeyz controla las luces de teclados Razer, Corsair, Logitech, SteelSeries y más. Ábrelo con el servidor SDK encendido y aparecerá en la lista.', [App.boton('openrgb.org', () => App.llamar('ventana.enlace', { url: 'https://openrgb.org' }), 'chico')])));
+      }).catch(() => { });
     }
   };
 })();

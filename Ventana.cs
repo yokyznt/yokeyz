@@ -242,6 +242,14 @@ sealed class Ventana : Form
             if (disp != null) l.Insert(0, disp.Origen);
             return l.Select(c => new { familia = c.Familia, clave = c.Clave, nombre = c.Nombre, vid = (int)c.Vid, pid = (int)c.Pid, actual = c.Clave == actual }).ToList();
         };
+        fijos["teclados.openrgb"] = _ => new { activo = ControladorOpenRgb.Activo() };
+        fijos["ventana.enlace"] = a =>
+        {
+            var url = a?["url"]?.GetValue<string>() ?? "";
+            if (url != "https://openrgb.org" && !url.StartsWith("https://github.com/the-via/keyboards")) throw new InvalidOperationException("Enlace no permitido");
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            return new { };
+        };
         fijos["teclados.elegir"] = a =>
         {
             var clave = a?["clave"]?.GetValue<string>() ?? throw new InvalidOperationException("Falta la clave");

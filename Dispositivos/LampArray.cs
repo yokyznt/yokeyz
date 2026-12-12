@@ -14,6 +14,7 @@ interface ILamparas : IDisposable
     void Poner(int[] indices, (byte r, byte g, byte b)[] colores);
     void Todo((byte r, byte g, byte b) c);
     double Brillo { get; set; }
+    string Nombre(int i) => "•";
 }
 
 sealed class LamparasWinRt : ILamparas
@@ -99,9 +100,12 @@ sealed class DispositivoLampArray : IDispositivo, IVigilable
     public Candidato Origen { get; }
     public Capacidades Caps { get; }
 
-    public DispositivoLampArray(ILamparas l, Candidato c)
+    readonly string aviso;
+
+    public DispositivoLampArray(ILamparas l, Candidato c, string aviso = AvisoFondo)
     {
         this.l = l;
+        this.aviso = aviso;
         Origen = c;
         int n = l.Cantidad;
         actuales = new (byte, byte, byte)[n];
@@ -111,7 +115,7 @@ sealed class DispositivoLampArray : IDispositivo, IVigilable
                 if (i >= 0 && i < n && hid[i] == 0) hid[i] = h;
         var pos = Enumerable.Range(0, n).Select(i => l.Posicion(i)).ToArray();
         double mx = n > 0 ? pos.Min(p => p.x) : 0, my = n > 0 ? pos.Min(p => p.y) : 0;
-        var teclas = Enumerable.Range(0, n).Select(i => new TeclaFisica(i, Lampara.AUnidades(pos[i].x - mx), Lampara.AUnidades(pos[i].y - my), 1, 1, hid[i], hid[i] == 0 ? "•" : "")).ToList();
+        var teclas = Enumerable.Range(0, n).Select(i => new TeclaFisica(i, Lampara.AUnidades(pos[i].x - mx), Lampara.AUnidades(pos[i].y - my), 1, 1, hid[i], hid[i] == 0 ? l.Nombre(i) : "")).ToList();
         Caps = new Capacidades(false, true, true, false, false, 0, false, false, false, false, false, Array.Empty<int>(), teclas);
     }
 
@@ -119,9 +123,9 @@ sealed class DispositivoLampArray : IDispositivo, IVigilable
 
     public object Modelo() => new
     {
-        familia = "lamparray", id = Origen.Vid << 16 | Origen.Pid, nombre = Origen.Nombre, modelo = Origen.Nombre,
+        familia = Origen.Familia, id = Origen.Vid << 16 | Origen.Pid, nombre = Origen.Nombre, modelo = Origen.Nombre,
         magnetico = false, barra = false, efectos = Array.Empty<int>(), lateral = Array.Empty<int>(), capas = 0,
-        aviso = AvisoFondo, caps = Caps
+        aviso, caps = Caps
     };
 
     void Parar() { corte?.Cancel(); corte = null; nombreAnim = ""; }
@@ -165,7 +169,7 @@ sealed class DispositivoLampArray : IDispositivo, IVigilable
 
     public void Registrar(Dictionary<string, Func<JsonNode?, object?>> m)
     {
-        m["estado"] = _ => new { conectado = true, id = Origen.Vid << 16 | Origen.Pid, vid = Origen.Vid, pid = Origen.Pid, version = "Dynamic Lighting", perfil = 0 };
+        m["estado"] = _ => new { conectado = true, id = Origen.Vid << 16 | Origen.Pid, vid = Origen.Vid, pid = Origen.Pid, version = Origen.Familia == "openrgb" ? "OpenRGB" : "Dynamic Lighting", perfil = 0 };
         m["luces.leer"] = _ => new { modo = 1, velocidad = 2, brillo = (int)Math.Round(l.Brillo * 4), color = Lampara.AHex(color), arcoiris = false, direccion = 0, capa = 0, lateral = new { } };
         m["luces.poner"] = a =>
         {
