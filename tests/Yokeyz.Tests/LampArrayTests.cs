@@ -53,6 +53,15 @@ public class LampArrayTests
         Assert.Equal(new[] { "rongyuan:3151:5029", "lamparray:045e:0001" }, l.Select(c => c.Clave));
     }
 
+    [Fact]
+    public void Modo_basico_solo_sin_teclados()
+    {
+        var g = new ControladorFijo("generico", new Candidato("generico", "generico:0", "B", 0, 0));
+        var r = new ControladorFijo("rongyuan", new Candidato("rongyuan", "rongyuan:3151:5029", "R", 0x3151, 0x5029));
+        Assert.Equal(new[] { "rongyuan:3151:5029" }, Detector.Listar(new IControlador[] { r, g }).Select(c => c.Clave));
+        Assert.Equal(new[] { "generico:0" }, Detector.Listar(new IControlador[] { new ControladorFijo("rongyuan"), g }).Select(c => c.Clave));
+    }
+
     sealed class ControladorFijo : IControlador
     {
         readonly Candidato[] c;

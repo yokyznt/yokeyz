@@ -59,9 +59,9 @@
 | **QMK con VIA o Vial** (Keychron, GMMK Pro, Vial…) | Interfaz HID `FF60:61`; el mapa se lee del teclado (Vial), de usevia.app o lo importas | Luces del firmware, teclas por capa, macros y respaldos |
 | **Windows Dynamic Lighting** | Teclados LampArray de Windows 11 | Pintar tecla por tecla, color, brillo y animaciones (con Yokeyz al frente) |
 | **OpenRGB** (Razer, Corsair, Logitech, SteelSeries…) | Servidor SDK de OpenRGB en `127.0.0.1:6742` | Pintar, color, brillo y animaciones |
-| **Cualquier teclado** | Siempre disponible, al final de la lista | Reasignar teclas, combos y macros por software mientras Yokeyz está abierto |
+| **Modo básico** | Solo si no se detecta ningún teclado compatible | Reasignar teclas, combos y macros por software mientras Yokeyz está abierto |
 
-Si hay varios conectados, eliges cuál en la barra lateral.
+Yokeyz elige solo el teclado que tienes conectado. Si hay varios, aparece un selector en la barra lateral.
 
 ## Compatibilidad
 
@@ -95,8 +95,19 @@ ui/             interfaz HTML/CSS/JS dentro de WebView2
 
 Pruebas: `node --test tests/anim.test.js` y `tests/teclas` (paquetes idénticos byte a byte a los del driver oficial).
 
+## Código abierto
+
+Todo el código de Yokeyz está en este repositorio bajo licencia [MIT](LICENSE): cualquiera puede leerlo, compilarlo y comprobar qué hace.
+
+- **Sin telemetría ni cuentas.** Solo se conecta a internet para buscar actualizaciones en GitHub y, en teclados VIA, para descargar el mapa del teclado desde usevia.app.
+- **Verifica tu descarga.** Cada release trae el SHA-256 de sus archivos. En PowerShell: `Get-FileHash .\Yokeyz-2.0.0-Setup.exe`.
+- **Compílalo tú mismo** con los pasos de abajo y obtendrás el mismo programa.
+- El aviso de SmartScreen aparece porque el programa no tiene firma de pago, no porque tenga algo malo.
+
 ## Créditos
 
 Protocolo documentado por [monsgeek-akko-linux](https://github.com/echtzeit-solutions/monsgeek-akko-linux). Tipografía [Doto](https://github.com/oliverlalan/Doto) (SIL OFL 1.1) y [Geist](https://vercel.com/font). Estética inspirada en Nothing.
 
-Yokeyz no está afiliado a Attack Shark, RongYuan ni Nothing.
+Teclados VIA: definiciones de [the-via/keyboards](https://github.com/the-via/keyboards), descargadas al usarse.
+
+Yokeyz no está afiliado a Attack Shark, RongYuan, Keychron, OpenRGB ni Nothing.

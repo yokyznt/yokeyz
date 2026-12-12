@@ -54,7 +54,7 @@ sealed class ControladorGenerico : IControlador
 {
     public string Familia => "generico";
     public const string Clave = "generico:0";
-    public IEnumerable<Candidato> Buscar() => new[] { new Candidato(Familia, Clave, "Cualquier teclado (por software)", 0, 0) };
+    public IEnumerable<Candidato> Buscar() => new[] { new Candidato(Familia, Clave, "Modo básico (por software)", 0, 0) };
     public IDispositivo? Abrir(Candidato c) => new DispositivoGenerico(c, Path.Combine(Ventana.Carpeta, "datos", "generico.json"));
 }
 

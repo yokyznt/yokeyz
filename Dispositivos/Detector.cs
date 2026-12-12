@@ -19,6 +19,7 @@ static class Detector
         foreach (var c in ctrls)
         {
             try { res.AddRange(c.Buscar().Where(n => n.Vid == 0 || !res.Any(x => x.Vid == n.Vid && x.Pid == n.Pid))); } catch { }
+        if (res.Any(c => c.Familia != "generico")) res.RemoveAll(c => c.Familia == "generico");
         }
         return res;
     }
