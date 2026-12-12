@@ -51,7 +51,7 @@
         dato('Firmware', e.version || '—'),
         dato('Teclas', String(md.teclas.length))),
         !conAjustes ? h('div', { class: 'dos-iguales' }, h('div', { class: 'columna' },
-          e.modelo && e.modelo.sinDefinicion ? App.bloque('Definición VIA', 'Yokeyz no encontró el mapa de este teclado. Importa el JSON de VIA de tu teclado (lo da el fabricante o está en github.com/the-via/keyboards).', [importarVia()]) : conRespaldos ? App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista) : App.bloque('Este teclado', 'Este teclado no tiene ajustes internos que Yokeyz pueda cambiar.' + (md.aviso ? ' ' + md.aviso + '.' : ''), null))) :
+          e.modelo && e.modelo.sinDefinicion ? App.bloque('Definición VIA', 'Yokeyz no encontró el mapa de este teclado. Importa el JSON de VIA de tu teclado (lo da el fabricante o está en github.com/the-via/keyboards).', [importarVia()]) : conRespaldos ? App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista) : App.bloque('Este teclado', 'Este teclado no tiene ajustes internos que Yokeyz pueda cambiar.' + (md.aviso && md.familia !== 'generico' ? ' ' + md.aviso.replace(/\.?$/, '.') : ''), null))) :
         h('div', { class: 'dos-iguales' },
         h('div', { class: 'columna' },
           App.bloque('Polling', null, [hz], polling),
@@ -67,6 +67,14 @@
             App.rango('Reposo profundo tras', { min: 1, max: 240, valor: Math.max(1, a.sueno.profundoMin), formato: x => x + ' min', alCambiar: x => poner({ sueno: { profundoMin: x } }) })),
           App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista))));
       if (conRespaldos) pintarRespaldos();
+      if (md.familia === 'generico') {
+        const tams = [['100', '100%'], ['tkl', 'TKL'], ['60', '60%']];
+        v.append(h('div', { class: 'dos-iguales' }, App.bloque('Distribución', md.aviso || null, tams.map(([t, n]) => App.boton(n, async () => {
+          await App.llamar('generico.tam', { tam: t }, { guardar: true });
+          await App.llamar('teclados.elegir', { clave: e.clave, reabrir: true });
+          location.reload();
+        }, (md.tam || 'tkl') === t ? 'primario chico' : 'chico')))));
+      }
       if ((e.familia || 'rongyuan') !== 'rongyuan') App.llamar('teclados.openrgb').then(r => {
         if (r && r.activo) return;
         v.append(h('div', { class: 'dos-iguales' }, App.bloque('Más teclados', 'Con OpenRGB (gratis) Yokeyz controla las luces de teclados Razer, Corsair, Logitech, SteelSeries y más. Ábrelo con el servidor SDK encendido y aparecerá en la lista.', [App.boton('openrgb.org', () => App.llamar('ventana.enlace', { url: 'https://openrgb.org' }), 'chico')])));

@@ -240,7 +240,7 @@
       const c = em.caps;
       nuevo = Object.assign(Geometria.desdeTeclas(c.teclas), {
         id, nombre: em.nombre || 'Teclado', modelo: em.modelo || em.nombre || 'Teclado',
-        magnetico: !!c.magnetico, barra: !!c.lateral, efectos: c.efectos || [], lateral: em.lateral || [], capas: c.capas || 1, aviso: em.aviso || ''
+        magnetico: !!c.magnetico, barra: !!c.lateral, efectos: c.efectos || [], lateral: em.lateral || [], capas: c.capas || 1, aviso: em.aviso || '', tam: em.tam || ''
       });
     } else if (id === 3123 || !x) {
       const r = catalogo[3123] || {};

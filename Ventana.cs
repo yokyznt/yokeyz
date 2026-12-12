@@ -309,12 +309,17 @@ sealed class Ventana : Form
             }
             else if (actual is DispositivoRongYuan r && r.Teclado.Pedir(new byte[] { 0x84 }) == null) perdido = true;
             else if (actual is IVigilable v && !v.Vivo()) perdido = true;
+            else if (actual is DispositivoGenerico && LeerElegido() != ControladorGenerico.Clave)
+            {
+                var c = Detector.Preferido(Detector.Listar(), LeerElegido());
+                if (c != null && c.Familia != "generico") { nuevo = Preparar(Detector.Abrir(c)); perdido = nuevo != null; }
+            }
             BeginInvoke(() =>
             {
                 vigilando = false;
+                if (perdido && disp == actual) Soltar();
                 if (nuevo != null && disp == null) Poner(nuevo);
                 else nuevo?.Dispose();
-                if (perdido && disp == actual) Soltar();
                 if (listo && !conectadoAvisado)
                 {
                     conectadoAvisado = true;

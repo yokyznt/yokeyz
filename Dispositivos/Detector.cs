@@ -7,7 +7,8 @@ static class Detector
         new ControladorRongYuan(),
         new ControladorVia(),
         new ControladorLampArray(),
-        new ControladorOpenRgb()
+        new ControladorOpenRgb(),
+        new ControladorGenerico()
     };
 
     public static List<Candidato> Listar() => Listar(Controladores);

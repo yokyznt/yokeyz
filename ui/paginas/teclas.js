@@ -177,7 +177,7 @@
       }, 'primario chico');
 
       v.append(
-        h('div', { class: 'heroe' }, h('div', { class: 'heroe-cabeza' }, capas, h('span', { class: 'etiqueta' }, '● = cambiada')), tk),
+        h('div', { class: 'heroe' }, h('div', { class: 'heroe-cabeza' }, capas, h('span', { class: 'etiqueta' }, (App.modelo().familia === 'generico' ? 'Solo con Yokeyz abierto · ' : '') + '● = cambiada')), tk),
         h('div', { class: 'dos' },
           App.bloque(null, null, null, h('div', { class: 'asignado' }, titulo, sub), gruposEl, cat,
             h('div', { class: 'herramientas' }, etiquetaCon, modsEl, h('span', { style: { marginLeft: 'auto' } }), restaurar, App.boton('Desactivar', () => asignar([0, 0, 0, 0]), 'chico'))),
