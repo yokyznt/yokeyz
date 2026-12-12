@@ -167,16 +167,19 @@
       const Z = App.LUZ;
       let propias = (await App.llamar('datos.leer', { nombre: 'escenas' }).catch(() => null)) || [];
       if (!Array.isArray(propias)) propias = [];
-      let l = await App.llamar('luces.leer');
+      const caps = App.caps();
+      const fw = caps.lucesFirmware !== false, stream = caps.lucesStream !== false;
+      let l = fw ? await App.llamar('luces.leer') : { modo: 0, velocidad: 2, brillo: 4, color: '#ffffff', arcoiris: false };
       let s = Object.assign({ modo: 0, velocidad: 2, brillo: 4, color: '#ffffff', arcoiris: false }, l.lateral || {});
       delete l.lateral;
       const ev = await App.llamar('vivo.estado').catch(() => ({}));
       let vivoAnim = ev.animacion && ev.nombre ? [...propias, ...ANIMADAS].find(x => x.anim && x.n === ev.nombre) || null : null;
       let pcAct = ev.musica ? PC.find(p => p.pc.tipo === 'musica' && p.pc.estilo === (ev.estilo || 0)) : ev.pantalla ? PC.find(p => p.pc.tipo === 'pantalla' && p.pc.zona === (ev.zona || 'todo')) : null;
       let velA = 2, editor = null, ganancia = ev.ganancia || 1;
-      let cat = 'Todas', activa = vivoAnim || pcAct, previa = null, imagen = null, nombreActual = activa ? activa.n : Z.MODOS[l.modo] || '';
+      let cat = 'Todas', activa = vivoAnim || pcAct, previa = null, imagen = null, nombreActual = activa ? activa.n : fw ? Z.MODOS[l.modo] || '' : 'Elige un efecto';
       try { cat = localStorage.getItem('yk-esc-cat') || 'Todas'; } catch (x) { }
-      if (!CATS.includes(cat)) cat = 'Todas';
+      const cats = CATS.filter(c => fw || (c !== 'Reactivos' && (c !== 'Pasivos' || stream) && (c !== 'Con tu PC' || stream)));
+      if (!cats.includes(cat)) cat = 'Todas';
       const efectos = (d.efectos && d.efectos.length ? Z.DISPONIBLES.filter(i => d.efectos.includes(i)) : Z.DISPONIBLES);
       const cols = [...new Set(d.teclas.map(k => Math.floor(k.x + k.w / 2)))].sort((a, b) => a - b);
       function cuadroPc(pc, t) {
@@ -204,7 +207,7 @@
       const cuadroTarjeta = (e, t) => e.pc ? cuadroPc(e.pc, t) : e.anim ? uniforme(colorAnim(e.anim, t, e === vivoAnim ? VEL_ANIM[velA] : 1)) : cuadroDe(conActual(e), t, d);
 
       async function cargarImagen() {
-        imagen = l.modo === 13 ? ((await App.llamar('pintar.leer', { capa: l.capa || 0 }).catch(() => null)) || {}).colores || null : null;
+        imagen = fw && l.modo === 13 ? ((await App.llamar('pintar.leer', { capa: l.capa || 0 }).catch(() => null)) || {}).colores || null : null;
       }
       await cargarImagen();
 
@@ -259,14 +262,14 @@
       function pintarRejilla() {
         dibujos = [];
         rejilla.innerHTML = '';
-        const mias = propias.map((e, i) => [e, true, i]);
         const la = d.lateral || [];
-        const vale = e => !e.l || (efectos.concat(0).includes(e.l.modo || 0) && (d.barra === false || !la.length || la.includes(e.b.modo || 0)));
+        const vale = e => !e.l ? stream : fw && (efectos.concat(0).includes(e.l.modo || 0) && (d.barra === false || !la.length || la.includes(e.b.modo || 0)));
         const base = ESCENAS.filter(vale);
+        const mias = propias.map((e, i) => [e, true, i]).filter(([e]) => vale(e));
         const x = a => a.map(e => [e, false]);
-        const pasivos = [...base.filter(e => e.cat === 'Pasivo'), ...ANIMADAS], reactivos = base.filter(e => e.cat === 'Reactivo');
-        const lista = cat === 'Mías' ? mias : cat === 'Pasivos' ? x(pasivos) : cat === 'Reactivos' ? x(reactivos) : cat === 'Con tu PC' ? x(PC) : [...mias, ...x(pasivos), ...x(reactivos), ...x(PC)];
-        if (cat === 'Pasivos' || cat === 'Mías') rejilla.append(h('div', { class: 'esc-celda' }, h('button', { class: 'esc-tarjeta esc-crear', type: 'button', onclick: () => abrirEditor(null) },
+        const pasivos = [...base.filter(e => e.cat === 'Pasivo'), ...(stream ? ANIMADAS : [])], reactivos = base.filter(e => e.cat === 'Reactivo');
+        const lista = cat === 'Mías' ? mias : cat === 'Pasivos' ? x(pasivos) : cat === 'Reactivos' ? x(reactivos) : cat === 'Con tu PC' ? x(stream ? PC : []) : [...mias, ...x(pasivos), ...x(reactivos), ...x(stream ? PC : [])];
+        if (stream && (cat === 'Pasivos' || cat === 'Mías')) rejilla.append(h('div', { class: 'esc-celda' }, h('button', { class: 'esc-tarjeta esc-crear', type: 'button', onclick: () => abrirEditor(null) },
           h('span', { class: 'esc-mas', 'aria-hidden': 'true' }, '+'), h('span', { class: 'esc-pie' }, h('span', { class: 'esc-t' }, 'Crear animación'), h('span', { class: 'esc-c' }, 'Tuya')))));
         if (!lista.length) rejilla.append(h('p', { class: 'esc-vacio' }, 'Aún no tienes nada guardado. Crea una animación o ajusta tus luces y pulsa «Guardar».'));
         lista.forEach(([e, p, i]) => rejilla.append(tarjeta(e, p, i)));
@@ -287,7 +290,7 @@
       const capaCaja = h('div', { class: 'control' });
       function controles() {
         dibujos.forEach(x => x.b.setAttribute('aria-pressed', x.e === activa || x.e === vivoAnim || x.e === pcAct ? 'true' : 'false'));
-        bAjustar.style.display = vivoAnim || pcAct || editor ? 'none' : '';
+        bAjustar.style.display = !fw || vivoAnim || pcAct || editor ? 'none' : '';
         bAnim.style.display = vivoAnim && !editor ? '' : 'none';
         bPc.style.display = pcAct && !editor ? '' : 'none';
         pintarPc();
@@ -304,7 +307,7 @@
       }
 
       let cola = Promise.resolve();
-      const enviarLuz = () => { cola = cola.then(() => App.llamar('luces.poner', Object.assign({}, l.modo === 13 ? { modo: 13, capa: l.capa || 0, brillo: l.brillo, velocidad: l.velocidad } : l), { guardar: true })).catch(() => { }); return cola; };
+      const enviarLuz = () => { if (!fw) return cola; cola = cola.then(() => App.llamar('luces.poner', Object.assign({}, l.modo === 13 ? { modo: 13, capa: l.capa || 0, brillo: l.brillo, velocidad: l.velocidad } : l), { guardar: true })).catch(() => { }); return cola; };
       const enviarBarra = () => { cola = cola.then(() => App.llamar('luces.lateral', Object.assign({}, s), { guardar: true })).catch(() => { }); return cola; };
 
       function cambiar(cambio) {
@@ -396,7 +399,7 @@
       async function detenerAnim() {
         vivoAnim = null; pcAct = null; activa = null;
         await App.llamar('vivo.parar', { restaurar: true }).catch(() => { });
-        l = await App.llamar('luces.leer');
+        l = fw ? await App.llamar('luces.leer') : l;
         Object.assign(s, l.lateral || {});
         delete l.lateral;
         nombreActual = Z.MODOS[l.modo] || '';
@@ -490,7 +493,7 @@
       }
 
       const hacerFiltros = () => {
-        const x = App.segmentado(CATS, CATS.indexOf(cat), i => elegirCat(CATS[i]), true);
+        const x = App.segmentado(cats, cats.indexOf(cat), i => elegirCat(cats[i]), true);
         x.classList.add('esc-filtros');
         return x;
       };
@@ -504,7 +507,7 @@
         controles();
       }
 
-      acciones.append(App.boton('Crear animación', () => abrirEditor(null), 'chico'), App.boton('Sorpréndeme', azar, 'chico'), App.boton('Guardar', guardarActual, 'primario chico'));
+      acciones.append(...[stream ? App.boton('Crear animación', () => abrirEditor(null), 'chico') : null, fw ? App.boton('Sorpréndeme', azar, 'chico') : null, App.boton('Guardar', guardarActual, 'primario chico')].filter(Boolean));
       const bAjustar = App.bloque('Ajustar', null, null, bri, vel, dirCaja, capaCaja, color, arc);
       v.append(
         h('div', { class: 'heroe esc-heroe' },

@@ -6,7 +6,9 @@
     titulo: 'Ajustes',
     ayuda: 'Respuesta, ahorro de energía y respaldos.',
     async montar(v) {
-      const [a, e] = await Promise.all([App.llamar('ajustes.leer'), App.llamar('estado').catch(() => ({}))]);
+      const caps = App.caps();
+      const conAjustes = caps.ajustes !== false, conRespaldos = caps.respaldos !== false;
+      const [a, e] = await Promise.all([conAjustes ? App.llamar('ajustes.leer') : Promise.resolve({ polling: 1000, sueno: {} }), App.llamar('estado').catch(() => ({}))]);
       const md = App.modelo();
       const dato = (t, valor) => h('div', {}, h('span', { class: 'etiqueta' }, t), h('b', { class: 'mono' }, valor));
       const poner = c => App.llamar('ajustes.poner', c, { guardar: true }).then(() => App.aviso('Guardado')).catch(() => { });
@@ -31,9 +33,11 @@
         });
       }
       v.append(h('div', { class: 'datos aj-datos' },
-        dato('Teclado', md.nombre || 'R85HE'),
+        dato('Teclado', md.nombre || 'Teclado'),
         dato('Firmware', e.version || '—'),
         dato('Teclas', String(md.teclas.length))),
+        !conAjustes ? h('div', { class: 'dos-iguales' }, h('div', { class: 'columna' },
+          conRespaldos ? App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista) : App.bloque('Este teclado', 'Este teclado no tiene ajustes internos que Yokeyz pueda cambiar.', null))) :
         h('div', { class: 'dos-iguales' },
         h('div', { class: 'columna' },
           App.bloque('Polling', null, [hz], polling),
@@ -48,7 +52,7 @@
             App.rango('Apagar luces tras', { min: 1, max: 120, valor: Math.max(1, a.sueno.min), formato: x => x + ' min', alCambiar: x => poner({ sueno: { min: x } }) }),
             App.rango('Reposo profundo tras', { min: 1, max: 240, valor: Math.max(1, a.sueno.profundoMin), formato: x => x + ' min', alCambiar: x => poner({ sueno: { profundoMin: x } }) })),
           App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista))));
-      pintarRespaldos();
+      if (conRespaldos) pintarRespaldos();
     }
   };
 })();

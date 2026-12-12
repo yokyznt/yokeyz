@@ -6,7 +6,9 @@
     { id: 'ajustes', titulo: 'Ajustes', subs: [['ajustes', 'Ajustes']] }
   ];
   const grupoDe = id => GRUPOS.find(g => g.subs.some(s => s[0] === id));
-  const subsVisibles = g => g.subs.filter(([id]) => Paginas[id] && !(id === 'magnetico' && modelo && modelo.magnetico === false));
+  const capsAct = () => modelo && modelo.caps;
+  const subsVisibles = g => Caps.subsVisibles(g, capsAct(), Paginas);
+  const visible = id => Caps.visible(id, capsAct());
   const $ = (s, r) => (r || document).querySelector(s);
 
   const ICONOS = {
@@ -166,6 +168,7 @@
 
   async function ir(id) {
     if (!Paginas[id]) return;
+    if (!visible(id)) id = Caps.primera(GRUPOS, capsAct(), Paginas);
     if (actual && Paginas[actual] && Paginas[actual].desmontar) { try { Paginas[actual].desmontar(); } catch (e) { console.error(e); } }
     actual = id;
     const g = grupoDe(id);
@@ -226,26 +229,38 @@
   async function cargarModelo(e) {
     if (!base) base = await (await fetch('data/r85he.json')).json();
     if (!catalogo) catalogo = (await (await fetch('data/dispositivos.json')).json()).dispositivos;
+    const em = e && e.modelo && typeof e.modelo === 'object' ? e.modelo : null;
+    const familia = em && em.familia || 'rongyuan';
     const id = e && e.id ? Number(e.id) : 3123;
-    if (id === idModelo && modelo) return false;
-    const x = catalogo[id];
+    const llave = (e && e.clave || familia) + ':' + id;
+    if (llave === idModelo && modelo) return false;
+    const x = familia === 'rongyuan' ? catalogo[id] : null;
     let nuevo;
-    if (id === 3123 || !x) {
+    if (em && em.caps && em.caps.teclas) {
+      const c = em.caps;
+      nuevo = Object.assign(Geometria.desdeTeclas(c.teclas), {
+        id, nombre: em.nombre || 'Teclado', modelo: em.modelo || em.nombre || 'Teclado',
+        magnetico: !!c.magnetico, barra: !!c.lateral, efectos: c.efectos || [], lateral: em.lateral || [], capas: c.capas || 1
+      });
+    } else if (id === 3123 || !x) {
       const r = catalogo[3123] || {};
       nuevo = Object.assign({}, base, {
         id, nombre: x ? x.n : 'Teclado ' + id, modelo: x ? [x.c, x.n].filter(Boolean).join(' ') : 'Teclado RongYuan ' + id,
         magnetico: x ? x.mag : true, barra: x ? x.lado : true, efectos: (x || r).efectos, lateral: (x || r).lateral, capas: (x || r).capas || 4, desconocido: !x
       });
     } else nuevo = Geometria.crear(x, id);
-    modelo = nuevo; idModelo = id;
+    nuevo.familia = familia;
+    nuevo.caps = Caps.desdeModelo(em && em.caps ? em : nuevo);
+    modelo = nuevo; idModelo = llave;
     Anim.configurar(modelo);
+    pintarNav();
     moverPildora();
     return true;
   }
 
   async function antiFantasma() {
     try {
-      if (!conectado || (modelo && modelo.magnetico === false) || localStorage.getItem('yk-antifantasma') === 'no') return;
+      if (!conectado || (modelo && (modelo.familia !== 'rongyuan' || modelo.magnetico === false)) || localStorage.getItem('yk-antifantasma') === 'no') return;
       const aj = await llamar('ajustes.leer');
       if (!aj.antiToque) await llamar('ajustes.poner', { antiToque: true });
     } catch (x) { }
@@ -256,16 +271,52 @@
     conectado = si;
     if (si && !antes) setTimeout(antiFantasma, 800);
     if (si) {
-      try { e = e || await yk.llamar('estado'); if (await cargarModelo(e) && actual) ir(actual === 'magnetico' && !modelo.magnetico ? 'teclas' : actual); } catch (x) { }
+      try { e = e || await yk.llamar('estado'); if (await cargarModelo(e) && actual) ir(actual); } catch (x) { }
     }
+    pintarTeclados();
+    pintarPerfil(perfilAct);
     const c = $('#conexion');
     c.innerHTML = '';
     c.append(h('span', { class: 'punto ' + (si ? 'si' : 'no') }), h('span', {}, si ? (yk.real ? (modelo ? modelo.nombre : 'Teclado') + ' conectado' : 'Demostración') : 'Sin teclado'));
   }
 
+  function pintarNav() {
+    nav().querySelectorAll('button[data-id]').forEach(b => {
+      const g = GRUPOS.find(x => x.id === b.dataset.id);
+      b.hidden = !g || !subsVisibles(g).length;
+    });
+    moverPildora();
+  }
+
+  const corto = n => String(n || 'Teclado').replace(/^Teclado\s+/i, '').slice(0, 18);
+  let pidiendoLista = false;
+  async function pintarTeclados() {
+    const caja = $('#teclados');
+    if (!caja || pidiendoLista) return;
+    pidiendoLista = true;
+    let l = [];
+    try { l = await yk.llamar('teclados.lista'); } catch (x) { } finally { pidiendoLista = false; }
+    caja.innerHTML = '';
+    if (!Array.isArray(l) || l.length < 2) return;
+    caja.append(h('span', { class: 'perfil-t' }, 'Teclado'), ...l.map(t => h('button', {
+      type: 'button', class: 'teclado-n', 'aria-pressed': t.actual ? 'true' : 'false', title: t.nombre, 'aria-label': t.nombre,
+      onclick: async () => {
+        if (t.actual) return;
+        try {
+          await yk.llamar('teclados.elegir', { clave: t.clave });
+          await ponerConexion(true);
+          aviso(t.nombre + ' elegido');
+        } catch (x) { aviso(x.message || 'No se pudo cambiar'); }
+      }
+    }, corto(t.nombre))));
+  }
+
+  let perfilAct = 0;
   function pintarPerfil(n) {
+    perfilAct = n;
     const caja = $('#perfil');
     caja.innerHTML = '';
+    if (modelo && modelo.familia !== 'rongyuan') return;
     caja.append(h('span', { class: 'perfil-t' }, 'Perfil'), ...[0, 1, 2, 3].map(i => h('button', {
       type: 'button', class: 'perfil-n', 'aria-pressed': i === n ? 'true' : 'false', 'aria-label': 'Perfil ' + (i + 1), title: 'Perfil ' + (i + 1),
       onclick: async () => {
@@ -290,6 +341,7 @@
       nav().append(h('button', { type: 'button', 'data-id': g.id, onclick: () => ir(ultimo[g.id] && Paginas[ultimo[g.id]] ? ultimo[g.id] : g.subs[0][0]) }, svg(ICONOS[g.id] || ''), h('span', {}, g.titulo)));
     }
     App._ultimo = ultimo;
+    pintarNav();
     yk.on('conexion', d => {
       const antes = conectado;
       ponerConexion(d.conectado);
@@ -304,13 +356,13 @@
     yk.on('perfil', x => pintarPerfil(x.n));
     let inicio = 'escenas';
     try { inicio = localStorage.getItem('yk-pagina') || 'escenas'; } catch (e) { }
-    if (!grupoDe(inicio) || !Paginas[inicio] || (inicio === 'magnetico' && modelo.magnetico === false)) inicio = 'escenas';
+    if (!grupoDe(inicio) || !Paginas[inicio]) inicio = 'escenas';
     await ir(inicio);
     requestAnimationFrame(() => { $('.nav-pildora').classList.add('lista'); });
   }
 
   window.App = {
     iniciar, ir, h, svg, aviso, llamar, dialogo, rango, interruptor, segmentado, selectorColor, bloque, boton,
-    modelo: () => modelo, conectado: () => conectado, MUESTRAS
+    modelo: () => modelo, caps: () => capsAct() || {}, conectado: () => conectado, MUESTRAS
   };
 })();

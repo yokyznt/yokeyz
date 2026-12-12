@@ -34,6 +34,28 @@
       datos: {}, prof: null, respaldos: [{ archivo: 'manual-20261126-201500.json', fecha: new Date().toISOString(), auto: false }]
     };
     let modelo = null;
+    let familia = 'rongyuan';
+    try { familia = new URLSearchParams(location.search).get('familia') || localStorage.getItem('yk-sim-familia') || 'rongyuan'; } catch (e) { }
+    if (!window.Caps || !Caps.FAMILIAS.includes(familia)) familia = 'rongyuan';
+    const NOMBRES_SIM = { rongyuan: 'R85HE', via: 'Keychron Q1', lamparray: 'Teclado Dynamic Lighting', openrgb: 'Corsair K70 (OpenRGB)', generico: 'Teclado genérico' };
+    const CLAVES_SIM = { rongyuan: 'rongyuan:3151:5029', via: 'via:3434:0110', lamparray: 'lamparray:045e:0001', openrgb: 'openrgb:0', generico: 'generico:0' };
+    const PREFIJOS = {
+      via: ['luces.', 'teclas.', 'macros.', 'respaldo.'],
+      lamparray: ['luces.', 'pintar.', 'vivo.'],
+      openrgb: ['luces.', 'pintar.', 'vivo.'],
+      generico: ['teclas.', 'macros.']
+    };
+    function capsSim() {
+      const c = Caps.simulada(familia);
+      if (familia !== 'rongyuan') c.teclas = modelo.teclas.map(t => ({ i: t.i, x: t.x, y: t.y, an: t.w, al: t.h, hid: t.hid, etiqueta: t.t || t.n }));
+      if (familia === 'via') c.efectos = [0, 1, 2, 3, 4];
+      return c;
+    }
+    function permitido(metodo) {
+      if (familia === 'rongyuan' || !PREFIJOS[familia]) return true;
+      if (/^(estado|teclados\.|datos\.|ventana\.)/.test(metodo)) return true;
+      return PREFIJOS[familia].some(p => metodo.startsWith(p));
+    }
     async function cargar() {
       if (modelo) return modelo;
       modelo = await (await fetch('data/r85he.json')).json();
@@ -48,7 +70,11 @@
       return modelo;
     }
     const m = {
-      'estado': () => ({ conectado: true, modelo: '', id: Number(localStorage.getItem('yk-sim-id') || 3123), version: '5.11', perfil: estado.perfil, simulado: true }),
+      'estado': () => familia === 'rongyuan'
+        ? ({ conectado: true, modelo: '', id: Number(localStorage.getItem('yk-sim-id') || 3123), version: '5.11', perfil: estado.perfil, simulado: true, familia, clave: CLAVES_SIM.rongyuan })
+        : ({ conectado: true, id: 0, version: familia === 'via' ? 'VIA 12' : '', perfil: 0, simulado: true, familia, clave: CLAVES_SIM[familia], modelo: { familia, nombre: NOMBRES_SIM[familia], modelo: NOMBRES_SIM[familia], caps: capsSim() } }),
+      'teclados.lista': () => [familia, familia === 'rongyuan' ? 'via' : 'rongyuan'].map(f => ({ familia: f, clave: CLAVES_SIM[f], nombre: NOMBRES_SIM[f], vid: 0, pid: 0, actual: f === familia })),
+      'teclados.elegir': a => { const f = Object.keys(CLAVES_SIM).find(k => CLAVES_SIM[k] === a.clave); if (!f) throw new Error('Ese teclado ya no está conectado'); familia = f; try { localStorage.setItem('yk-sim-familia', f); } catch (e) { } return {}; },
       'perfil.poner': a => { estado.perfil = a.n; estado.ajustes.perfil = a.n; return {}; },
       'luces.leer': () => ({ ...estado.luz, lateral: { ...estado.lateral } }),
       'luces.poner': a => { estado.vivo = { musica: false, pantalla: false, animacion: false }; Object.assign(estado.luz, a); return {}; },
@@ -95,7 +121,7 @@
     return async (metodo, args) => {
       await cargar();
       await new Promise(r => setTimeout(r, 60));
-      if (!m[metodo]) throw new Error('Función no disponible: ' + metodo);
+      if (!m[metodo] || !permitido(metodo)) throw new Error('Función no disponible: ' + metodo);
       return m[metodo](args || {});
     };
   })();

@@ -7,7 +7,7 @@
     titulo: 'Pintar',
     async montar(v, acciones) {
       const d = App.modelo();
-      const l = await App.llamar('luces.leer');
+      const l = App.caps().lucesFirmware !== false ? await App.llamar('luces.leer') : { modo: 0 };
       let capa = l.modo === 13 ? l.capa || 0 : 0;
       let colores = (await App.llamar('pintar.leer', { capa })).colores;
       let color = '#ffffff', herramienta = 0, cambiado = false;

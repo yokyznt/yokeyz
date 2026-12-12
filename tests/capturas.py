@@ -4,6 +4,7 @@ from playwright.async_api import async_playwright
 SAL = sys.argv[1] if len(sys.argv) > 1 else 'cap'
 PAGS = sys.argv[2].split(',') if len(sys.argv) > 2 else ['escenas', 'pintar', 'teclas', 'magnetico', 'ajustes']
 TEMAS = sys.argv[3].split(',') if len(sys.argv) > 3 else ['oscuro']
+FAMILIA = sys.argv[4] if len(sys.argv) > 4 else ''
 
 async def main():
     os.makedirs(SAL, exist_ok=True)
@@ -14,7 +15,7 @@ async def main():
         pg.on('pageerror', lambda e: errores.append(str(e)))
         pg.on('console', lambda m: errores.append(m.text) if m.type == 'error' else None)
         for tema in TEMAS:
-            await pg.goto('http://localhost:8765/index.html')
+            await pg.goto('http://localhost:8765/index.html' + ('?familia=' + FAMILIA if FAMILIA else ''))
             await pg.evaluate(f"localStorage.setItem('yk-tema','{tema}')")
             await pg.reload()
             await pg.wait_for_timeout(900)

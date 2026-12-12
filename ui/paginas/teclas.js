@@ -19,6 +19,7 @@
   for (let k = 0; k < 16; k++) add('Macros', 'M' + (k + 1), [9, 0, k, 0], null);
   add('Otros', 'Nada', [0, 0, 0, 0], null);
   const GRUPOS = [...new Set(T.map(t => t.g))];
+  const SOLO_RY = ['Luz', 'Perfiles', 'Sistema', 'Ratón'];
   const MODS = [['Ctrl', 224], ['Shift', 225], ['Alt', 226], ['Win', 227]];
   const MODOS_MACRO = ['Veces', 'Alternar', 'Mantener'];
   const EXTRA = { '10,2,0,0': 'Restablecer', '10,13,0,0': 'Bloqueo Fn', '10,15,0,0': 'Vol ↔ brillo', '10,1,1,0': 'Fn der', '19,3,1,0': 'Capa 1', '19,3,2,0': 'Capa 2', '19,3,3,0': 'Capa 3' };
@@ -86,7 +87,7 @@
         titulo.textContent = t ? t.t || t.n : 'Elige una tecla';
         sub.textContent = t && matriz ? '→ ' + nombre(matriz[sel]) : '';
         gruposEl.innerHTML = '';
-        GRUPOS.forEach(g => gruposEl.append(h('button', { class: 'grupo', type: 'button', 'aria-pressed': g === grupo ? 'true' : 'false', onclick: () => { grupo = g; panel(); } }, g)));
+        GRUPOS.filter(g => (App.modelo().familia || 'rongyuan') === 'rongyuan' || !SOLO_RY.includes(g)).filter(g => g !== 'Macros' || App.caps().macros !== false).forEach(g => gruposEl.append(h('button', { class: 'grupo', type: 'button', 'aria-pressed': g === grupo ? 'true' : 'false', onclick: () => { grupo = g; panel(); } }, g)));
         cat.innerHTML = '';
         T.filter(x => x.g === grupo).forEach(x => {
           const activo = matriz && sel >= 0 && matriz[sel].join() === valorDe(x).join();
@@ -112,7 +113,9 @@
         mods = [];
         await cargar();
       }
-      const capas = App.segmentado(['Base', 'Capa 1', 'Capa 2', 'Capa 3', 'Fn'], 0, async i => { capa = i; await cargar(); }, true);
+      const cp = App.caps(), nCapas = Math.max(1, Math.min(4, cp.capas || 4));
+      const opCapas = ['Base', 'Capa 1', 'Capa 2', 'Capa 3'].slice(0, nCapas).map((n, i) => [n, i]).concat(cp.fn !== false ? [['Fn', 4]] : []);
+      const capas = opCapas.length > 1 ? App.segmentado(opCapas.map(x => x[0]), 0, async i => { capa = opCapas[i][1]; await cargar(); }, true) : null;
 
       let macro = 0, datosMacro = null, grabando = false, ultimoT = 0;
       const nums = h('div', { class: 'macros-n', style: { display: 'grid', gridTemplateColumns: 'repeat(8, minmax(0, 1fr))', gap: '6px' } });
@@ -177,10 +180,10 @@
         h('div', { class: 'dos' },
           App.bloque(null, null, null, h('div', { class: 'asignado' }, titulo, sub), gruposEl, cat,
             h('div', { class: 'herramientas' }, etiquetaCon, modsEl, h('span', { style: { marginLeft: 'auto' } }), restaurar, App.boton('Desactivar', () => asignar([0, 0, 0, 0]), 'chico'))),
-          h('div', { class: 'pegado' }, App.bloque('Macros', 'Graba una secuencia y asígnala a una tecla.', [grabar], nums, h('div', { style: { height: '12px' } }), eventos,
+          cp.macros === false ? null : h('div', { class: 'pegado' }, App.bloque('Macros', 'Graba una secuencia y asígnala a una tecla.', [grabar], nums, h('div', { style: { height: '12px' } }), eventos,
             h('div', { class: 'herramientas' }, h('span', { class: 'etiqueta' }, 'Repetir'), repes, h('span', { style: { marginLeft: 'auto' } }), guardarMacro)))));
       await cargar();
-      await leerMacro();
+      if (cp.macros !== false) await leerMacro();
     },
     desmontar() { if (this._quitar) this._quitar(); }
   };

@@ -105,6 +105,13 @@
 .subnav .sub:focus-visible { outline: 2px solid #d71921; outline-offset: 2px; }
 .perfil-lat { display: flex; align-items: center; gap: 4px; padding: 0 4px; margin: auto 0 14px; }
 .perfil-lat:empty { display: none; }
+.teclados-lat { flex-wrap: wrap; margin: auto 0 8px; }
+.teclados-lat + .perfil-lat { margin-top: 0; }
+.teclados-lat .perfil-t { flex-basis: 100%; margin: 0 0 4px; }
+.teclado-n { appearance: none; height: 24px; max-width: 100%; padding: 0 9px; border-radius: 12px; border: 1px solid var(--linea); background: transparent; color: var(--tx-2); font: 500 10px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.teclado-n:hover { color: var(--tx); border-color: var(--tx-3); }
+.teclado-n[aria-pressed="true"] { background: var(--inv); color: var(--inv-tx); border-color: var(--inv); }
+.nav button[hidden] { display: none; }
 .perfil-lat ~ .lateral-pie { margin-top: 0; }
 .perfil-t { font: 500 10px/1 var(--mono); text-transform: uppercase; letter-spacing: .1em; color: var(--tx-3); margin-right: auto; }
 .perfil-n { appearance: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--linea); background: transparent; color: var(--tx-2); font: 800 13px/1 var(--puntos); cursor: pointer; display: grid; place-items: center; padding: 0; }
