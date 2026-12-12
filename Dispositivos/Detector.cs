@@ -5,7 +5,8 @@ static class Detector
     public static readonly IReadOnlyList<IControlador> Controladores = new List<IControlador>
     {
         new ControladorRongYuan(),
-        new ControladorVia()
+        new ControladorVia(),
+        new ControladorLampArray()
     };
 
     public static List<Candidato> Listar() => Listar(Controladores);
@@ -15,7 +16,7 @@ static class Detector
         var res = new List<Candidato>();
         foreach (var c in ctrls)
         {
-            try { res.AddRange(c.Buscar()); } catch { }
+            try { res.AddRange(c.Buscar().Where(n => n.Vid == 0 || !res.Any(x => x.Vid == n.Vid && x.Pid == n.Pid))); } catch { }
         }
         return res;
     }

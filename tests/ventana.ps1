@@ -11,7 +11,7 @@ public static class W {
 "@
 $S = $env:TMPDIR_W
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9333"
-$p = Start-Process "bin\Debug\net10.0-windows\Yokeyz.exe" -ArgumentList "--prueba","--pasivo","--at","300,-1000" -PassThru
+$p = Start-Process "bin\Debug\net10.0-windows10.0.22621.0\Yokeyz.exe" -ArgumentList "--prueba","--pasivo","--at","300,-1000" -PassThru
 Start-Sleep 9
 $p.Refresh()
 $h = $p.MainWindowHandle

@@ -7,7 +7,8 @@
     titulo: 'Pintar',
     async montar(v, acciones) {
       const d = App.modelo();
-      const l = App.caps().lucesFirmware !== false ? await App.llamar('luces.leer') : { modo: 0 };
+      const fw = App.caps().lucesFirmware !== false;
+      const l = fw ? await App.llamar('luces.leer') : { modo: 0 };
       let capa = l.modo === 13 ? l.capa || 0 : 0;
       let colores = (await App.llamar('pintar.leer', { capa })).colores;
       let color = '#ffffff', herramienta = 0, cambiado = false;
@@ -60,11 +61,11 @@
         marcar();
       };
       const arcoiris = () => { historial.push(colores.slice()); colores = Anim.cuadro('arcoiris', { ancho: 1 }, 0); marcar(); };
-      const guardar = App.boton('Guardar en el teclado', async () => {
+      const guardar = App.boton(fw ? 'Guardar en el teclado' : 'Aplicar', async () => {
         guardar.disabled = true;
         try {
           await App.llamar('pintar.poner', { capa, colores }, { guardar: true });
-          cambiado = false; estado.textContent = 'Guardado'; App.aviso('Imagen ' + (capa + 1) + ' guardada');
+          cambiado = false; estado.textContent = 'Guardado'; App.aviso(fw ? 'Imagen ' + (capa + 1) + ' guardada' : 'Colores aplicados');
         } catch (e) { guardar.disabled = false; }
       }, 'primario');
       guardar.disabled = true;
@@ -72,7 +73,7 @@
       pintarUsados();
       v.append(
         h('div', { class: 'heroe' },
-          h('div', { class: 'heroe-cabeza' }, herr, pista, h('span', { class: 'heroe-der' }, h('span', { class: 'etiqueta' }, 'Imagen'), capas)),
+          h('div', { class: 'heroe-cabeza' }, herr, pista, fw ? h('span', { class: 'heroe-der' }, h('span', { class: 'etiqueta' }, 'Imagen'), capas) : null),
           tk),
         h('div', { class: 'dos-iguales estirar' },
           App.bloque('Color', null, null, selector, usadosCaja),

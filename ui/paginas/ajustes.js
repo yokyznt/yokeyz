@@ -51,7 +51,7 @@
         dato('Firmware', e.version || '—'),
         dato('Teclas', String(md.teclas.length))),
         !conAjustes ? h('div', { class: 'dos-iguales' }, h('div', { class: 'columna' },
-          e.modelo && e.modelo.sinDefinicion ? App.bloque('Definición VIA', 'Yokeyz no encontró el mapa de este teclado. Importa el JSON de VIA de tu teclado (lo da el fabricante o está en github.com/the-via/keyboards).', [importarVia()]) : conRespaldos ? App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista) : App.bloque('Este teclado', 'Este teclado no tiene ajustes internos que Yokeyz pueda cambiar.', null))) :
+          e.modelo && e.modelo.sinDefinicion ? App.bloque('Definición VIA', 'Yokeyz no encontró el mapa de este teclado. Importa el JSON de VIA de tu teclado (lo da el fabricante o está en github.com/the-via/keyboards).', [importarVia()]) : conRespaldos ? App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista) : App.bloque('Este teclado', 'Este teclado no tiene ajustes internos que Yokeyz pueda cambiar.' + (md.aviso ? ' ' + md.aviso + '.' : ''), null))) :
         h('div', { class: 'dos-iguales' },
         h('div', { class: 'columna' },
           App.bloque('Polling', null, [hz], polling),
