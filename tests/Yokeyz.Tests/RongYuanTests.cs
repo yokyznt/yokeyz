@@ -15,6 +15,12 @@ public class RongYuanTests
     }
 
     [Fact]
+    public void PorVidPid_ambiguo_es_null()
+    {
+        Assert.Null(Catalogo.PorVidPid(0x3151, 0x5029));
+    }
+
+    [Fact]
     public void Catalogo_id_desconocido_es_null()
     {
         Assert.Null(Catalogo.Modelo(-5));

@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
+using Yokeyz.Dispositivos;
 
 namespace Yokeyz;
 
@@ -10,11 +11,13 @@ sealed class Ventana : Form
 {
     public static readonly string Carpeta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Yokeyz");
     readonly WebView2 web = new() { Dock = DockStyle.Fill };
-    readonly Dictionary<string, Func<JsonNode?, object?>> metodos = new();
+    readonly Dictionary<string, Func<JsonNode?, object?>> fijos = new();
+    volatile Dictionary<string, Func<JsonNode?, object?>> deDispositivo = new();
     readonly System.Windows.Forms.Timer reloj = new() { Interval = 2000 };
     readonly string[] args;
     readonly bool dev;
-    Teclado? teclado;
+    IDispositivo? disp;
+    Teclado? teclado => (disp as DispositivoRongYuan)?.Teclado;
     bool listo, conectadoAvisado;
     int perfil = -1;
 
@@ -125,16 +128,71 @@ sealed class Ventana : Form
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int s);
 
-    Teclado? Actual() => teclado;
+    static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
+
+    void PonerTabla(IDispositivo? d)
+    {
+        var t = new Dictionary<string, Func<JsonNode?, object?>>();
+        if (d != null) d.Registrar(t);
+        else Modulos.Registrar(t, () => null);
+        deDispositivo = t;
+    }
+
+    void Poner(IDispositivo d)
+    {
+        disp = d;
+        if (d is DispositivoRongYuan r) r.Teclado.Evento += EventoTeclado;
+        PonerTabla(d);
+        conectadoAvisado = false;
+        if (listo)
+        {
+            conectadoAvisado = true;
+            Emitir("conexion", new { conectado = true, familia = d.Origen.Familia, clave = d.Origen.Clave });
+        }
+    }
+
+    static IDispositivo? Preparar(IDispositivo? d)
+    {
+        if (d is DispositivoRongYuan r) try { r.Teclado.Enviar(new byte[] { 0x1B, 0 }); } catch { }
+        return d;
+    }
+
+    void CerrarActual()
+    {
+        try { Modulos.Cerrar(); } catch { }
+        try { teclado?.Enviar(new byte[] { 0x1B, 0 }); } catch { }
+        Soltar();
+    }
+
+    static string? LeerElegido()
+    {
+        try
+        {
+            var f = ArchivoDatos("teclado-elegido");
+            return File.Exists(f) ? JsonNode.Parse(File.ReadAllText(f))?["clave"]?.GetValue<string>() : null;
+        }
+        catch { return null; }
+    }
+
+    static void GuardarElegido(string clave)
+    {
+        try
+        {
+            var f = ArchivoDatos("teclado-elegido");
+            Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+            File.WriteAllText(f, new JsonObject { ["clave"] = clave }.ToJsonString());
+        }
+        catch { }
+    }
 
     void Registrar()
     {
-        metodos["datos.leer"] = a =>
+        fijos["datos.leer"] = a =>
         {
             var f = ArchivoDatos(a?["nombre"]?.GetValue<string>());
             return File.Exists(f) ? JsonNode.Parse(File.ReadAllText(f)) : null;
         };
-        metodos["datos.guardar"] = a =>
+        fijos["datos.guardar"] = a =>
         {
             var f = ArchivoDatos(a?["nombre"]?.GetValue<string>());
             Directory.CreateDirectory(Path.GetDirectoryName(f)!);
@@ -143,14 +201,14 @@ sealed class Ventana : Form
             File.Move(tmp, f, true);
             return new { };
         };
-        metodos["ventana.accion"] = a =>
+        fijos["ventana.accion"] = a =>
         {
             var accion = a?["accion"]?.GetValue<string>();
             bool presionado = (GetAsyncKeyState(SystemInformation.MouseButtonsSwapped ? 2 : 1) & 0x8000) != 0;
             BeginInvoke(() => AccionVentana(accion, presionado));
             return new { };
         };
-        metodos["ventana.tema"] = a =>
+        fijos["ventana.tema"] = a =>
         {
             bool oscuro = a?["tema"]?.GetValue<string>() != "claro";
             BeginInvoke(() =>
@@ -161,7 +219,41 @@ sealed class Ventana : Form
             });
             return new { };
         };
-        Modulos.Registrar(metodos, Actual);
+        fijos["estado"] = a =>
+        {
+            var d = disp;
+            var tabla = deDispositivo;
+            JsonObject r;
+            if (tabla.TryGetValue("estado", out var f))
+                r = JsonSerializer.SerializeToNode(f(a)) as JsonObject ?? new JsonObject();
+            else if (d == null)
+                r = new JsonObject { ["conectado"] = false, ["id"] = 0, ["vid"] = 0, ["pid"] = 0, ["version"] = "", ["perfil"] = 0 };
+            else
+                r = new JsonObject { ["conectado"] = true, ["id"] = 0, ["vid"] = d.Origen.Vid, ["pid"] = d.Origen.Pid, ["version"] = "", ["perfil"] = 0 };
+            r["modelo"] = d == null ? null : JsonSerializer.SerializeToNode(d.Modelo(), Web);
+            r["familia"] = d?.Origen.Familia;
+            r["clave"] = d?.Origen.Clave;
+            return r;
+        };
+        fijos["teclados.lista"] = _ =>
+        {
+            var actual = disp?.Origen.Clave;
+            var l = Detector.Listar().Where(c => c.Clave != actual).ToList();
+            if (disp != null) l.Insert(0, disp.Origen);
+            return l.Select(c => new { familia = c.Familia, clave = c.Clave, nombre = c.Nombre, vid = (int)c.Vid, pid = (int)c.Pid, actual = c.Clave == actual }).ToList();
+        };
+        fijos["teclados.elegir"] = a =>
+        {
+            var clave = a?["clave"]?.GetValue<string>() ?? throw new InvalidOperationException("Falta la clave");
+            if (disp?.Origen.Clave == clave) return new { };
+            var c = Detector.Listar().FirstOrDefault(x => x.Clave == clave) ?? throw new InvalidOperationException("Ese teclado ya no está conectado");
+            Invoke(() => { CerrarActual(); });
+            var nuevo = Preparar(Detector.Abrir(c)) ?? throw new InvalidOperationException("No se pudo abrir " + c.Nombre);
+            GuardarElegido(clave);
+            Invoke(() => Poner(nuevo));
+            return new { };
+        };
+        PonerTabla(null);
     }
 
     static string ArchivoDatos(string? nombre)
@@ -197,32 +289,27 @@ sealed class Ventana : Form
     {
         if (vigilando) return;
         vigilando = true;
-        var actual = teclado;
+        var actual = disp;
         Task.Run(() =>
         {
-            Teclado? nuevo = null;
+            IDispositivo? nuevo = null;
             bool perdido = false;
             if (actual == null)
             {
-                nuevo = Teclado.Abrir();
-                try { nuevo?.Enviar(new byte[] { 0x1B, 0 }); } catch { }
+                var c = Detector.Preferido(Detector.Listar(), LeerElegido());
+                if (c != null) nuevo = Preparar(Detector.Abrir(c));
             }
-            else if (actual.Pedir(new byte[] { 0x84 }) == null) perdido = true;
+            else if (actual is DispositivoRongYuan r && r.Teclado.Pedir(new byte[] { 0x84 }) == null) perdido = true;
             BeginInvoke(() =>
             {
                 vigilando = false;
-                if (nuevo != null && teclado == null)
-                {
-                    teclado = nuevo;
-                    nuevo.Evento += EventoTeclado;
-                    conectadoAvisado = false;
-                }
+                if (nuevo != null && disp == null) Poner(nuevo);
                 else nuevo?.Dispose();
-                if (perdido && teclado == actual) Soltar();
+                if (perdido && disp == actual) Soltar();
                 if (listo && !conectadoAvisado)
                 {
                     conectadoAvisado = true;
-                    Emitir("conexion", new { conectado = teclado != null });
+                    Emitir("conexion", new { conectado = disp != null });
                 }
             });
         });
@@ -230,8 +317,10 @@ sealed class Ventana : Form
 
     void Soltar()
     {
-        try { teclado?.Dispose(); } catch { }
-        teclado = null;
+        var d = disp;
+        disp = null;
+        try { d?.Dispose(); } catch { }
+        PonerTabla(null);
         conectadoAvisado = false;
     }
 
@@ -266,31 +355,34 @@ sealed class Ventana : Form
         var a = n?["args"];
         _ = Task.Run(() =>
         {
-            string res;
-            try
-            {
-                if (!metodos.TryGetValue(metodo, out var f)) throw new InvalidOperationException("Función no disponible: " + metodo);
-                if (metodo != "estado" && !metodo.StartsWith("datos.") && !metodo.StartsWith("ventana.") && !metodo.StartsWith("respaldo.lista") && teclado == null)
-                    throw new InvalidOperationException("Conecta el teclado");
-                var datos = f(a?.DeepClone());
-                res = "{\"id\":" + id + ",\"ok\":true,\"datos\":" + JsonSerializer.Serialize(datos) + "}";
-            }
-            catch (Exception ex)
-            {
-                var msg = ex is InvalidOperationException ? ex.Message : "Error: " + ex.Message;
-                if (ex is IOException || ex is ObjectDisposedException) BeginInvoke(Soltar);
-                res = "{\"id\":" + id + ",\"ok\":false,\"error\":" + JsonSerializer.Serialize(msg) + "}";
-            }
+            var tabla = deDispositivo;
+            var res = Despachar(id, metodo, a?.DeepClone(), m => fijos.TryGetValue(m, out var f) ? f : tabla.TryGetValue(m, out var g) ? g : null, disp != null, () => BeginInvoke(Soltar));
             if (!IsDisposed) BeginInvoke(() => web.CoreWebView2?.PostWebMessageAsJson(res));
         });
+    }
+
+    public static string Despachar(string id, string metodo, JsonNode? a, Func<string, Func<JsonNode?, object?>?> buscar, bool hayDispositivo, Action alPerder)
+    {
+        try
+        {
+            bool libre = metodo == "estado" || metodo.StartsWith("datos.") || metodo.StartsWith("ventana.") || metodo.StartsWith("teclados.") || metodo.StartsWith("respaldo.lista");
+            if (!libre && !hayDispositivo) throw new InvalidOperationException("Conecta el teclado");
+            var f = buscar(metodo) ?? throw new InvalidOperationException("Función no disponible: " + metodo);
+            var datos = f(a);
+            return "{\"id\":" + id + ",\"ok\":true,\"datos\":" + JsonSerializer.Serialize(datos) + "}";
+        }
+        catch (Exception ex)
+        {
+            var msg = ex is DesconectadoException ? "desconectado" : ex is InvalidOperationException ? ex.Message : "Error: " + ex.Message;
+            if (ex is DesconectadoException || ex is IOException || ex is ObjectDisposedException) alPerder();
+            return "{\"id\":" + id + ",\"ok\":false,\"error\":" + JsonSerializer.Serialize(msg) + "}";
+        }
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         reloj.Stop();
-        try { Modulos.Cerrar(); } catch { }
-        try { teclado?.Enviar(new byte[] { 0x1B, 0 }); } catch { }
-        Soltar();
+        CerrarActual();
         base.OnFormClosing(e);
     }
 }

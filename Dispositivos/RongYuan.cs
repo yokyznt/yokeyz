@@ -38,7 +38,11 @@ static class Catalogo
 
     public static ModeloCatalogo? Modelo(int id) => Todos().TryGetValue(id, out var m) ? m : null;
 
-    public static ModeloCatalogo? PorVidPid(ushort vid, ushort pid) => Todos().Values.FirstOrDefault(m => m.Vid == vid && m.Pid == pid);
+    public static ModeloCatalogo? PorVidPid(ushort vid, ushort pid)
+    {
+        var l = Todos().Values.Where(m => m.Vid == vid && m.Pid == pid).Take(2).ToList();
+        return l.Count == 1 ? l[0] : null;
+    }
 }
 
 sealed class ControladorRongYuan : IControlador
@@ -52,7 +56,7 @@ sealed class ControladorRongYuan : IControlador
         foreach (var g in Teclado.Candidatos())
         {
             var m = Catalogo.PorVidPid(g.Vid, g.Pid);
-            var nombre = m != null ? string.Join(" ", new[] { m.C, m.N }.Where(s => s.Length > 0)) : "Teclado RongYuan";
+            var nombre = m != null ? string.Join(" ", new[] { m.C, m.N }.Where(s => s.Length > 0)) : $"Teclado RongYuan {g.Vid:X4}:{g.Pid:X4}";
             yield return new Candidato(Familia, ClaveDe(g.Vid, g.Pid), nombre, g.Vid, g.Pid);
         }
     }
@@ -78,7 +82,7 @@ sealed class DispositivoRongYuan : IDispositivo
         Teclado = t;
         cat = Catalogo.Modelo(t.Id);
         var nombre = cat != null ? string.Join(" ", new[] { cat.C, cat.N }.Where(s => s.Length > 0)) : "Teclado RongYuan " + t.Id;
-        Origen = origen ?? new Candidato("rongyuan", ControladorRongYuan.ClaveDe(t.Vid, t.Pid), nombre, t.Vid, t.Pid);
+        Origen = (origen ?? new Candidato("rongyuan", ControladorRongYuan.ClaveDe(t.Vid, t.Pid), nombre, t.Vid, t.Pid)) with { Nombre = nombre };
         Caps = CapsDe(cat ?? Catalogo.Modelo(3123));
     }
 
