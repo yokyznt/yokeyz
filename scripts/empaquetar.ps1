@@ -1,6 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
 $raiz = Split-Path $PSScriptRoot -Parent
-$version = '1.5.0'
+$version = '1.6.0'
 $dist = Join-Path $raiz 'dist'
 $carpeta = Join-Path $dist 'Yokeyz'
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
