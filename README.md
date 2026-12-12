@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>Personaliza al 100 % tu teclado RongYuan: Attack Shark, Akko, MonsGeek, VKMS, Ajazz y 900 más.</b><br>
+  <b>Personaliza tu teclado: RongYuan (Attack Shark, Akko, MonsGeek y 900 más), QMK con VIA/Vial, Dynamic Lighting, OpenRGB o cualquier otro por software.</b><br>
   Sin el programa oficial, sin cuentas, sin internet.
 </p>
 
@@ -50,6 +50,18 @@
 **Requisitos:** Windows 10 u 11 de 64 bits y Microsoft Edge WebView2 (ya viene en Windows 11; el instalador avisa si falta).
 
 > Si Windows SmartScreen muestra «Windows protegió tu PC», pulsa **Más información → Ejecutar de todas formas**. El programa no está firmado.
+
+## ¿Funciona con mi teclado?
+
+| Familia | Cómo se detecta | Qué controla |
+|---|---|---|
+| **RongYuan** (Attack Shark, Akko, MonsGeek, VKMS, Ajazz…) | USB `3151`/`320F`… | Todo: luces, pintar, animaciones, teclas por capa y Fn, macros, magnético, ajustes y respaldos |
+| **QMK con VIA o Vial** (Keychron, GMMK Pro, Vial…) | Interfaz HID `FF60:61`; el mapa se lee del teclado (Vial), de usevia.app o lo importas | Luces del firmware, teclas por capa, macros y respaldos |
+| **Windows Dynamic Lighting** | Teclados LampArray de Windows 11 | Pintar tecla por tecla, color, brillo y animaciones (con Yokeyz al frente) |
+| **OpenRGB** (Razer, Corsair, Logitech, SteelSeries…) | Servidor SDK de OpenRGB en `127.0.0.1:6742` | Pintar, color, brillo y animaciones |
+| **Cualquier teclado** | Siempre disponible, al final de la lista | Reasignar teclas, combos y macros por software mientras Yokeyz está abierto |
+
+Si hay varios conectados, eliges cuál en la barra lateral.
 
 ## Compatibilidad
 
