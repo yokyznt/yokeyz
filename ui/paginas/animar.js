@@ -1,274 +1,369 @@
 (function () {
   const Paginas = window.Paginas = window.Paginas || {};
   const h = (...a) => App.h(...a);
-  const VELS = [['0.5×', 0.5], ['1×', 1], ['2×', 2]];
-  const MAX_PASOS = 32;
-  const MIN_MS = 50, MAX_MS = 5000;
+  const B = () => window.Biblioteca;
+  const NEGRO = '#000000';
+  const MAX_CUADROS = 120, MIN_MS = 30, MAX_MS = 5000;
   const PALETA = ['#ff1020', '#ff7a1a', '#ffd400', '#2fe06a', '#00e5ff', '#2d7dff', '#9b5cff', '#ff3d9a', '#ffffff'];
-  const aRgb = x => { const n = parseInt(String(x || '#000000').slice(1), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
-  const aHex = a => '#' + a.map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('');
-  const mezcla = (a, b, u) => { const x = aRgb(a), y = aRgb(b); return aHex(x.map((v, i) => v + (y[i] - v) * u)); };
+  const HERRAMIENTAS = ['Pincel', 'Rellenar', 'Gotero', 'Borrar'];
   const copia = o => JSON.parse(JSON.stringify(o));
-  const segs = ms => (ms / 1000).toFixed(ms < 1000 ? 2 : 1).replace(/0$/, '') + ' s';
+  const segs = ms => ms < 1000 ? (ms / 1000).toFixed(2).replace(/0$/, '') + ' s' : (ms / 1000).toFixed(1) + ' s';
   let paradas = [];
-
-  function enTiempo(an, t) {
-    const pasos = an.pasos;
-    let ms = t, k = 0;
-    while (k < pasos.length - 1 && ms >= pasos[k].ms) { ms -= pasos[k].ms; k++; }
-    const u = an.fundido ? Math.min(1, ms / pasos[k].ms) : 0;
-    return { k, color: mezcla(pasos[k].c, pasos[(k + 1) % pasos.length].c, u) };
-  }
-
-  function aleatoria() {
-    const n = 3 + Math.floor(Math.random() * 4), base = Math.random();
-    const pasos = Array.from({ length: n }, (_, i) => {
-      const hh = (base + i / n + Math.random() * 0.08) % 1;
-      const f = k => { const x = (k + hh * 6) % 6; return 255 * Math.max(0, Math.min(1, Math.abs(x - 3) - 1)); };
-      return { c: aHex([f(0), f(4), f(2)]), ms: 300 + Math.round(Math.random() * 12) * 100 };
-    });
-    return { fundido: Math.random() < 0.7, pasos };
-  }
 
   Paginas.animar = {
     titulo: 'Animar',
     async montar(v, acciones) {
       const d = App.modelo();
+      const caps = App.caps();
+      const porTecla = B().porTeclaReal(d);
       let propias = (await App.llamar('datos.leer', { nombre: 'escenas' }).catch(() => null)) || [];
       if (!Array.isArray(propias)) propias = [];
-      const PLANTILLAS = (window.Animaciones && window.Animaciones.PLANTILLAS) || [];
+      const incluidas = [...B().plantillas(d), ...((window.Animaciones && window.Animaciones.PLANTILLAS) || [])];
 
       let pedido = null;
       try { pedido = JSON.parse(sessionStorage.getItem('yk-anim-editar') || 'null'); sessionStorage.removeItem('yk-anim-editar'); } catch (x) { }
-      let anim = pedido && pedido.anim ? copia(pedido.anim) : { fundido: true, pasos: [{ c: '#ff0040', ms: 700 }, { c: '#00e0ff', ms: 700 }, { c: '#8a3dff', ms: 700 }] };
       let origen = pedido && pedido.i >= 0 && propias[pedido.i] && propias[pedido.i].n === pedido.n ? propias[pedido.i] : null;
+      let anim = pedido && pedido.anim ? B().aEditable(pedido.anim) : B().aEditable(incluidas[0].anim);
       let nombreAn = (pedido ? (origen ? pedido.n : pedido.n + ' mía') : 'Mi animación ' + (propias.filter(p => p.anim).length + 1)).slice(0, 32);
-      let sel = 0, t = 0, tocando = true, vel = 1, enVivo = false, sucio = false, envio = 0, arrastre = null;
-      const total = () => anim.pasos.reduce((s, p) => s + p.ms, 0);
+      let sel = 0, t = 0, tocando = true, sucio = !origen, subida = false, arrastre = null;
+      let pincel = '#ff1020', herramienta = 0;
+      const total = () => anim.cuadros.reduce((s, q) => s + q.ms, 0);
+      const inicioDe = i => anim.cuadros.slice(0, i).reduce((s, q) => s + q.ms, 0);
 
       const tk = h('div', { class: 'heroe-tk' });
-      const vista = crearTeclado(tk, { datos: d });
-      const nombre = h('input', { class: 'am-nombre', maxlength: 32, value: nombreAn, 'aria-label': 'Nombre de la animación', spellcheck: 'false', oninput: () => { nombreAn = nombre.value; sucio = true; } });
-      const estado = h('span', { class: 'esc-cat' }, 'Vista previa');
-      const linea = h('div', { class: 'am-linea', role: 'listbox', 'aria-label': 'Colores de la animación' });
+      const vista = crearTeclado(tk, { datos: d, alTocar: (i, tipo) => tocar(i, tipo) });
+      const nombre = h('input', { class: 'am-nombre', maxlength: 32, value: nombreAn, 'aria-label': 'Nombre de la animación', spellcheck: 'false', oninput: () => { nombreAn = nombre.value; marcar(); } });
+      const estado = h('span', { class: 'esc-cat' }, '');
+      const interior = h('div', { class: 'am-linea', role: 'listbox', 'aria-label': 'Cuadros de la animación' });
       const cabezal = h('i', { class: 'am-cabezal', 'aria-hidden': 'true' });
-      const pista = h('div', { class: 'am-pista' }, linea, cabezal);
-      const reloj = h('span', { class: 'am-reloj' }, '0.0 s');
-      const bPlay = h('button', { class: 'am-play', type: 'button', 'aria-label': 'Pausar', onclick: () => alternar() });
-      const velSeg = App.segmentado(VELS.map(x => x[0]), 1, i => { vel = VELS[i][1]; enviar(); }, true);
-      const vivoSw = App.interruptor('Ver en mi teclado', false, x => { enVivo = x; if (x) enviar(true); else parar(); pintarEstado(); });
-      const transporte = h('div', { class: 'am-transporte' }, bPlay, reloj, h('div', { class: 'am-vel' }, velSeg), vivoSw);
+      const pista = h('div', { class: 'am-pista' }, h('div', { class: 'am-interior' }, interior, cabezal));
+      const reloj = h('span', { class: 'am-reloj' }, '');
+      const bPlay = h('button', { class: 'am-play', type: 'button', onclick: () => alternar() });
+      const contador = h('span', { class: 'am-contador' }, '');
+      const transporte = h('div', { class: 'am-transporte' }, bPlay, reloj, contador);
+      const pista2 = h('p', { class: 'ayuda am-pista-txt' }, '');
 
+      function pintarEstado() {
+        estado.textContent = subida && !sucio ? 'En tu teclado' : subida ? 'Cambios sin subir' : 'Sin subir';
+        estado.classList.toggle('am-pendiente', !subida || sucio);
+        bSubir.textContent = subida ? 'Actualizar en el teclado' : 'Subir al teclado';
+        pista2.textContent = tocando ? 'Pausa o toca una tecla para pintar el cuadro.' : HERRAMIENTAS[herramienta] + ' · cuadro ' + (sel + 1) + '. Toca o arrastra sobre las teclas.';
+      }
+      function marcar() { sucio = true; pintarEstado(); }
       function pintarPlay() {
         bPlay.innerHTML = tocando ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>';
         bPlay.setAttribute('aria-label', tocando ? 'Pausar' : 'Reproducir');
       }
-      function alternar() { tocando = !tocando; pintarPlay(); }
-      function pintarEstado() { estado.textContent = enVivo ? 'En tu teclado · en vivo' : tocando ? 'Vista previa' : 'En pausa'; }
+      function alternar(x) { tocando = x == null ? !tocando : x; if (!tocando) t = inicioDe(sel); pintarPlay(); pintarEstado(); }
 
-      function pintarLinea(escala) {
-        linea.innerHTML = '';
-        const tt = total();
-        anim.pasos.forEach((p, i) => {
-          const sig = anim.pasos[(i + 1) % anim.pasos.length].c;
+      let historial = [];
+      function tocar(i, tipo) {
+        if (tocando) alternar(false);
+        const q = anim.cuadros[sel];
+        if (herramienta === 2) { if (tipo === 'inicio' && q.c[i] !== NEGRO) { pincel = q.c[i]; color.poner(pincel); App.aviso('Color tomado'); } return; }
+        if (tipo === 'inicio') { historial.push({ k: sel, c: q.c.slice() }); if (historial.length > 60) historial.shift(); }
+        if (herramienta === 1) { if (tipo === 'inicio') q.c = Anim.rellenar(q.c, i, pincel, d); }
+        else q.c[i] = herramienta === 3 ? NEGRO : pincel;
+        repintarMini(sel); marcar();
+      }
+      function deshacer() {
+        const x = historial.pop();
+        if (!x || !anim.cuadros[x.k]) return;
+        anim.cuadros[x.k].c = x.c; elegir(x.k); repintarMini(x.k); marcar();
+      }
+
+      let minis = [], escala = 1;
+      function pintarLinea() {
+        interior.innerHTML = '';
+        minis = [];
+        const tt = total(), n = anim.cuadros.length;
+        escala = Math.max(0.0001, (pista.clientWidth - 4 * n) / tt);
+        anim.cuadros.forEach((q, i) => {
+          const cv = h('canvas', { width: 84, height: 36, class: 'am-mini', 'aria-hidden': 'true' });
           const asa = h('span', { class: 'am-asa', title: 'Arrastra para cambiar la duración', 'aria-hidden': 'true' });
           const b = h('button', {
             type: 'button', class: 'am-bloque', role: 'option', 'aria-selected': i === sel ? 'true' : 'false',
-            'aria-label': 'Color ' + (i + 1) + ', ' + segs(p.ms),
-            style: { flex: escala ? '0 0 ' + Math.max(18, p.ms * escala) + 'px' : p.ms + ' 1 0', background: anim.fundido ? 'linear-gradient(90deg,' + p.c + ',' + sig + ')' : p.c },
-            onclick: () => { elegir(i); if (!tocando) { t = anim.pasos.slice(0, i).reduce((s, x) => s + x.ms, 0); } },
+            'aria-label': 'Cuadro ' + (i + 1) + ', ' + segs(q.ms),
+            style: { width: Math.max(26, q.ms * escala) + 'px' }, 'data-estrecho': q.ms * escala < 48 ? '1' : null,
+            onclick: () => { elegir(i); alternar(false); },
             onkeydown: e => {
-              if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const j = Math.max(0, Math.min(anim.pasos.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1))); elegir(j); linea.children[j].focus(); }
+              if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const j = Math.max(0, Math.min(n - 1, i + (e.key === 'ArrowRight' ? 1 : -1))); elegir(j); alternar(false); interior.children[j].focus(); }
               if (e.key === 'Delete') quitar();
             }
-          }, h('span', { class: 'am-dur' }, segs(p.ms)), asa);
+          }, cv, h('span', { class: 'am-dur' }, segs(q.ms)), asa);
           asa.addEventListener('pointerdown', e => {
             e.preventDefault(); e.stopPropagation();
             elegir(i);
-            const px = linea.getBoundingClientRect().width / tt;
-            arrastre = { i, x: e.clientX, ms: p.ms, px };
+            arrastre = { i, x: e.clientX, ms: q.ms };
             asa.setPointerCapture(e.pointerId);
-            pintarLinea(px);
           });
           asa.addEventListener('pointermove', e => {
             if (!arrastre) return;
-            const ms = Math.round(Math.max(MIN_MS, Math.min(MAX_MS, arrastre.ms + (e.clientX - arrastre.x) / arrastre.px)) / 10) * 10;
-            if (ms === anim.pasos[arrastre.i].ms) return;
-            anim.pasos[arrastre.i].ms = ms;
-            const bl = linea.children[arrastre.i];
-            bl.style.flex = '0 0 ' + Math.max(18, ms * arrastre.px) + 'px';
-            bl.firstChild.textContent = segs(ms);
+            const ms = Math.round(Math.max(MIN_MS, Math.min(MAX_MS, arrastre.ms + (e.clientX - arrastre.x) / escala)) / 10) * 10;
+            if (ms === anim.cuadros[arrastre.i].ms) return;
+            anim.cuadros[arrastre.i].ms = ms;
+            const bl = interior.children[arrastre.i];
+            bl.style.width = Math.max(26, ms * escala) + 'px';
+            bl.querySelector('.am-dur').textContent = segs(ms);
             dur.poner(ms / 1000);
-            cambio();
+            marcar();
           });
           const soltar = () => { if (!arrastre) return; arrastre = null; pintarLinea(); };
           asa.addEventListener('pointerup', soltar);
           asa.addEventListener('pointercancel', soltar);
-          linea.append(b);
+          interior.append(b);
+          const p = B().miniatura(cv, d);
+          p(q.c);
+          minis.push(p);
         });
-        reglaTotal.textContent = segs(tt);
-        bMas.disabled = anim.pasos.length >= MAX_PASOS;
-        bQuitar.disabled = anim.pasos.length <= 2;
+        bMas.disabled = n >= MAX_CUADROS;
+        bDup.disabled = n >= MAX_CUADROS;
+        bQuitar.disabled = n <= 1;
       }
-      pista.addEventListener('pointerdown', e => {
-        if (e.target.closest('.am-asa')) return;
-        const r = linea.getBoundingClientRect();
-        t = Math.max(0, Math.min(0.999, (e.clientX - r.left) / r.width)) * total();
-      });
+      function repintarMini(i) { if (minis[i]) minis[i](anim.cuadros[i].c); }
 
-      const pasoSel = () => anim.pasos[sel];
-      const color = App.selectorColor(anim.pasos[0].c, c => { pasoSel().c = c; pintarLinea(); cambio(); }, { muestras: PALETA });
-      color.querySelector('input[type=color]').addEventListener('input', e => { pasoSel().c = e.target.value; pintarLinea(); cambio(); });
-      const fijarDur = x => { pasoSel().ms = Math.round(x * 1000); pintarLinea(); cambio(); };
-      const dur = App.rango('Duración', { min: MIN_MS / 1000, max: MAX_MS / 1000, paso: 0.05, valor: anim.pasos[0].ms / 1000, formato: x => segs(x * 1000), alMover: fijarDur, alCambiar: fijarDur });
-      const titulo = h('h2', {}, 'Color 1');
+      const color = App.selectorColor(pincel, c => { pincel = c; if (herramienta >= 2) elegirHerr(0); }, { muestras: PALETA });
+      const herrCaja = h('div', { class: 'control' });
+      function elegirHerr(i) {
+        herramienta = i;
+        herrCaja.innerHTML = '';
+        herrCaja.append(h('div', { class: 'control-cabeza' }, h('span', {}, 'Herramienta')), App.segmentado(HERRAMIENTAS, i, elegirHerr, true));
+        pintarEstado();
+      }
+      const fijarDur = x => { anim.cuadros[sel].ms = Math.round(x * 1000); pintarLinea(); marcar(); };
+      const dur = App.rango('Duración del cuadro', { min: MIN_MS / 1000, max: MAX_MS / 1000, paso: 0.01, valor: anim.cuadros[0].ms / 1000, formato: x => segs(x * 1000), alMover: fijarDur, alCambiar: fijarDur });
+      const titulo = h('h2', {}, '');
 
       function elegir(i) {
-        sel = Math.max(0, Math.min(anim.pasos.length - 1, i));
-        titulo.textContent = 'Color ' + (sel + 1) + ' de ' + anim.pasos.length;
-        color.poner(pasoSel().c);
-        dur.poner(pasoSel().ms / 1000);
-        [...linea.children].forEach((b, k) => b.setAttribute('aria-selected', k === sel ? 'true' : 'false'));
+        sel = Math.max(0, Math.min(anim.cuadros.length - 1, i));
+        titulo.textContent = 'Cuadro ' + (sel + 1) + ' de ' + anim.cuadros.length;
+        dur.poner(anim.cuadros[sel].ms / 1000);
+        [...interior.children].forEach((b, k) => b.setAttribute('aria-selected', k === sel ? 'true' : 'false'));
+        const b = interior.children[sel];
+        if (b) { const l = b.offsetLeft, r = l + b.offsetWidth; if (l < pista.scrollLeft || r > pista.scrollLeft + pista.clientWidth) pista.scrollLeft = l - 40; }
+        pintarEstado();
       }
-      function cambio() { sucio = true; enviar(); }
-      function rehacer(i) { pintarLinea(); elegir(i == null ? sel : i); cambio(); }
-      function agregar() {
-        if (anim.pasos.length >= MAX_PASOS) return;
-        const p = pasoSel();
-        anim.pasos.splice(sel + 1, 0, { c: PALETA[(PALETA.indexOf(p.c) + 1) % PALETA.length] || PALETA[anim.pasos.length % PALETA.length], ms: p.ms });
-        rehacer(sel + 1);
-      }
-      function duplicar() { if (anim.pasos.length < MAX_PASOS) { anim.pasos.splice(sel + 1, 0, Object.assign({}, pasoSel())); rehacer(sel + 1); } }
-      function quitar() { if (anim.pasos.length > 2) { anim.pasos.splice(sel, 1); rehacer(Math.min(sel, anim.pasos.length - 1)); } }
+      function rehacer(i) { pintarLinea(); elegir(i == null ? sel : i); if (!tocando) t = inicioDe(sel); marcar(); }
+      function agregar() { if (anim.cuadros.length < MAX_CUADROS) { anim.cuadros.splice(sel + 1, 0, { ms: anim.cuadros[sel].ms, c: new Array(B().N).fill(NEGRO) }); rehacer(sel + 1); alternar(false); } }
+      function duplicar() { if (anim.cuadros.length < MAX_CUADROS) { anim.cuadros.splice(sel + 1, 0, copia(anim.cuadros[sel])); rehacer(sel + 1); alternar(false); } }
+      function quitar() { if (anim.cuadros.length > 1) { anim.cuadros.splice(sel, 1); rehacer(Math.min(sel, anim.cuadros.length - 1)); } }
       function mover(dx) {
         const j = sel + dx;
-        if (j < 0 || j >= anim.pasos.length) return;
-        [anim.pasos[sel], anim.pasos[j]] = [anim.pasos[j], anim.pasos[sel]];
+        if (j < 0 || j >= anim.cuadros.length) return;
+        [anim.cuadros[sel], anim.cuadros[j]] = [anim.cuadros[j], anim.cuadros[sel]];
         rehacer(j);
       }
+      function llenar() { historial.push({ k: sel, c: anim.cuadros[sel].c.slice() }); anim.cuadros[sel].c = anim.cuadros[sel].c.map(() => pincel); repintarMini(sel); alternar(false); marcar(); }
+      function limpiar() { historial.push({ k: sel, c: anim.cuadros[sel].c.slice() }); anim.cuadros[sel].c = anim.cuadros[sel].c.map(() => NEGRO); repintarMini(sel); alternar(false); marcar(); }
 
-      const bMas = App.boton('Agregar color', agregar, 'chico');
+      const bMas = App.boton('Cuadro vacío', agregar, 'chico');
+      const bDup = App.boton('Duplicar', duplicar, 'chico');
       const bQuitar = App.boton('Quitar', quitar, 'chico');
-      const reglaTotal = h('span', {}, '');
-      const regla = h('div', { class: 'am-regla' }, h('span', {}, '0 s'), reglaTotal);
-      const bColor = h('div', { class: 'bloque' },
-        h('div', { class: 'bloque-cabeza' }, h('div', {}, titulo, h('p', { class: 'ayuda' }, 'Elige un color en la línea de tiempo. Arrastra su borde derecho para alargarlo.'))),
-        color, dur,
-        h('div', { class: 'an-botones' }, App.boton('←', () => mover(-1), 'chico'), App.boton('→', () => mover(1), 'chico'), App.boton('Duplicar', duplicar, 'chico'), bQuitar, bMas));
+      const bPintar = App.bloque('Pintar', 'Pausa y pinta tecla por tecla el cuadro elegido.', null, color, herrCaja,
+        h('div', { class: 'an-botones' }, App.boton('Llenar todo', llenar, 'chico'), App.boton('Borrar cuadro', limpiar, 'chico'), App.boton('Deshacer', deshacer, 'chico')));
+      const bCuadro = h('div', { class: 'bloque' },
+        h('div', { class: 'bloque-cabeza' }, h('div', {}, titulo, h('p', { class: 'ayuda' }, 'Arrastra el borde derecho de un cuadro en la línea de tiempo para alargarlo.'))),
+        dur,
+        h('div', { class: 'an-botones' }, App.boton('←', () => mover(-1), 'chico'), App.boton('→', () => mover(1), 'chico'), bDup, bMas, bQuitar));
 
       const transCaja = h('div', { class: 'control' });
       function pintarTrans() {
         transCaja.innerHTML = '';
-        transCaja.append(h('div', { class: 'control-cabeza' }, h('span', {}, 'Cambio entre colores')), App.segmentado(['Suave', 'De golpe'], anim.fundido ? 0 : 1, i => { anim.fundido = i === 0; pintarLinea(); cambio(); }, true));
+        transCaja.append(h('div', { class: 'control-cabeza' }, h('span', {}, 'Cambio entre cuadros')), App.segmentado(['Suave', 'De golpe'], anim.fundido ? 0 : 1, i => { anim.fundido = i === 0; marcar(); }, true));
       }
+      function escalarTodo(f) { anim.cuadros.forEach(q => { q.ms = Math.round(Math.max(MIN_MS, Math.min(MAX_MS, q.ms * f)) / 10) * 10; }); t = 0; rehacer(); }
       const bTodo = App.bloque('Toda la animación', null, null, transCaja,
         h('div', { class: 'an-botones' },
-          App.boton('Al revés', () => { anim.pasos.reverse(); rehacer(anim.pasos.length - 1 - sel); }, 'chico'),
+          App.boton('Al revés', () => { anim.cuadros.reverse(); rehacer(anim.cuadros.length - 1 - sel); }, 'chico'),
           App.boton('Más rápida', () => escalarTodo(0.8), 'chico'),
           App.boton('Más lenta', () => escalarTodo(1.25), 'chico'),
-          App.boton('Sorpréndeme', () => cargar(aleatoria(), null, nombreAn), 'chico')));
-      function escalarTodo(f) { anim.pasos.forEach(p => { p.ms = Math.round(Math.max(MIN_MS, Math.min(MAX_MS, p.ms * f)) / 10) * 10; }); t = 0; rehacer(); }
+          App.boton('Sorpréndeme', () => { const s = B().sorpresa(d); cargar(s.anim, null, s.n + ' mía'); }, 'chico')));
 
-      function franja(an) {
-        const tt = an.pasos.reduce((s, p) => s + p.ms, 0);
-        let acc = 0;
-        const partes = an.pasos.map((p, i) => {
-          const a = acc / tt * 100; acc += p.ms; const b = acc / tt * 100;
-          return an.fundido ? p.c + ' ' + a + '%, ' + an.pasos[(i + 1) % an.pasos.length].c + ' ' + b + '%' : p.c + ' ' + a + '% ' + b + '%';
-        });
-        return h('span', { class: 'am-franja', style: { background: 'linear-gradient(90deg,' + partes.join(',') + ')' }, 'aria-hidden': 'true' });
+      const rejilla = h('div', { class: 'esc-rejilla am-rejilla' });
+      const masMenu = h('div', { class: 'am-mas-menu', hidden: true });
+      let vistaGal = 0, comunidad = null, dibujos = [];
+      const visibles = new Set();
+      const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) visibles.add(e.target); else visibles.delete(e.target); }));
+
+      function tarjeta(e, extra, al, borrar) {
+        const cv = h('canvas', { width: 280, height: 116, class: 'esc-mini', 'aria-hidden': 'true' });
+        const b = h('button', { class: 'esc-tarjeta', type: 'button', 'aria-pressed': e === origen ? 'true' : 'false', onclick: al },
+          cv, h('span', { class: 'esc-pie' }, h('span', { class: 'esc-t' }, e.n), h('span', { class: 'esc-c' }, extra)));
+        const pinta = B().miniatura(cv, d);
+        dibujos.push({ anim: e.anim, cv, pinta });
+        io.observe(cv);
+        pinta(B().cuadroEn(e.anim, 0));
+        return h('div', { class: 'esc-celda' }, b, borrar ? h('button', { class: 'esc-borrar', type: 'button', 'aria-label': 'Borrar ' + e.n, onclick: borrar }, '×') : null);
       }
-      const plantillas = h('div', { class: 'am-lista' });
-      PLANTILLAS.forEach(p => plantillas.append(h('button', { type: 'button', class: 'am-item', onclick: () => cargar(p.anim, null, p.n + ' mía') }, franja(p.anim), h('span', { class: 'am-item-n' }, p.n))));
-      const mias = h('div', { class: 'am-lista' });
-      function pintarMias() {
-        mias.innerHTML = '';
-        const lista = propias.filter(p => p.anim);
-        if (!lista.length) mias.append(h('p', { class: 'ayuda' }, 'Aquí aparecen las que guardes.'));
-        lista.forEach(p => mias.append(h('div', { class: 'am-fila' },
-          h('button', { type: 'button', class: 'am-item', 'aria-current': p === origen ? 'true' : null, onclick: () => cargar(p.anim, p, p.n) }, franja(p.anim), h('span', { class: 'am-item-n' }, p.n)),
-          h('button', { type: 'button', class: 'am-borrar', 'aria-label': 'Borrar ' + p.n, title: 'Borrar', onclick: () => borrar(p) }, '×'))));
+      const cabeza = txt => h('h3', { class: 'am-seccion' }, txt);
+      function limpiarRejilla() { io.disconnect(); visibles.clear(); dibujos = []; rejilla.innerHTML = ''; }
+
+      function pintarGaleria() {
+        limpiarRejilla();
+        masMenu.hidden = true;
+        const mias = propias.filter(p => p.anim);
+        if (mias.length) { rejilla.append(cabeza('Mías')); mias.forEach(p => rejilla.append(tarjeta(p, 'Mía', () => cargar(p.anim, p, p.n), () => borrar(p)))); }
+        rejilla.append(cabeza('Incluidas'));
+        incluidas.forEach(p => rejilla.append(tarjeta(p, B().uniforme(p.anim, d) ? 'Todo el teclado' : 'Tecla por tecla', () => cargar(p.anim, null, p.n + ' mía'))));
+        rejilla.append(h('div', { class: 'esc-celda' }, h('button', { class: 'esc-tarjeta esc-crear am-agregar', type: 'button', 'aria-expanded': 'false', onclick: e => abrirMas(e.currentTarget) },
+          h('span', { class: 'esc-mas', 'aria-hidden': 'true' }, '+'), h('span', { class: 'esc-pie' }, h('span', { class: 'esc-t' }, 'Agregar'), h('span', { class: 'esc-c' }, 'Tuyo')))));
       }
+
+      async function pintarComunidad() {
+        limpiarRejilla();
+        masMenu.hidden = true;
+        rejilla.append(h('p', { class: 'esc-vacio' }, 'Cargando la comunidad…'));
+        if (!comunidad) {
+          try {
+            const items = await B().comunidad();
+            comunidad = [];
+            for (const it of items) { try { const x = await B().decodificar(it.codigo, d); comunidad.push({ n: it.n || x.n, autor: it.autor || '', anim: x.anim }); } catch (e) { } }
+          } catch (e) { comunidad = null; }
+        }
+        if (vistaGal !== 1) return;
+        limpiarRejilla();
+        if (comunidad === null) {
+          rejilla.append(h('div', { class: 'esc-vacio' }, h('p', {}, 'No se pudo cargar. Revisa tu conexión a internet.'), App.boton('Reintentar', pintarComunidad, 'chico')));
+          return;
+        }
+        if (!comunidad.length) rejilla.append(h('p', { class: 'esc-vacio' }, 'Todavía no hay nada publicado. ¡Sé el primero con «Compartir»!'));
+        comunidad.forEach(p => rejilla.append(tarjeta(p, p.autor ? 'por ' + p.autor : 'Comunidad', () => cargar(p.anim, null, p.n))));
+        rejilla.append(h('div', { class: 'esc-celda' }, h('button', { class: 'esc-tarjeta esc-crear', type: 'button', onclick: compartir },
+          h('span', { class: 'esc-mas', 'aria-hidden': 'true' }, '↑'), h('span', { class: 'esc-pie' }, h('span', { class: 'esc-t' }, 'Publicar la mía'), h('span', { class: 'esc-c' }, 'Compartir')))));
+      }
+      function pintarRejilla() { vistaGal === 0 ? pintarGaleria() : pintarComunidad(); }
+
+      async function guardarNueva(n, a) {
+        const e = { n: String(n).slice(0, 32), cat: 'Mía', anim: a };
+        propias.unshift(e);
+        await App.llamar('datos.guardar', { nombre: 'escenas', valor: propias }).catch(() => { });
+        await cargar(a, e, e.n, true);
+        App.aviso('«' + e.n + '» guardada en Mías');
+      }
+      function abrirMas(boton) {
+        if (!masMenu.hidden) { masMenu.hidden = true; boton.setAttribute('aria-expanded', 'false'); return; }
+        boton.setAttribute('aria-expanded', 'true');
+        masMenu.innerHTML = '';
+        const area = h('textarea', { class: 'campo am-codigo', rows: 3, placeholder: 'Pega aquí un código YKZ1.…', spellcheck: 'false' });
+        const opciones = [];
+        if (caps.lucesFirmware !== false) opciones.push(App.boton('Efecto actual del teclado', async () => {
+          const l = await App.llamar('luces.leer').catch(() => null);
+          if (!l || !l.modo) return App.aviso('Tu teclado tiene las luces apagadas');
+          if (l.modo === 13) { const p = await App.llamar('pintar.leer', { capa: l.capa || 0 }); return guardarNueva('Mi pintura', B().desdePintura(p.colores)); }
+          guardarNueva((App.LUZ && App.LUZ.MODOS[l.modo]) || 'Mi efecto', B().desdeEfecto(l.modo, l, d));
+        }, 'chico'));
+        if (caps.lucesPorTecla) opciones.push(App.boton('Mi pintura de «Pintar»', async () => {
+          const p = await App.llamar('pintar.leer', { capa: 0 }).catch(() => null);
+          if (!p || !p.colores) return App.aviso('No se pudo leer tu pintura');
+          guardarNueva('Mi pintura', B().desdePintura(p.colores));
+        }, 'chico'));
+        opciones.push(App.boton('Animación actual', () => guardarNueva(nombreAn || 'Mi animación', copia(anim)), 'chico'));
+        masMenu.append(
+          h('p', { class: 'ayuda' }, 'Guarda en «Mías» lo que tengas ahora o un código que te compartieron.'),
+          h('div', { class: 'an-botones' }, ...opciones),
+          area,
+          h('div', { class: 'an-botones' }, App.boton('Importar código', async () => {
+            try { const x = await B().decodificar(area.value, d); await guardarNueva(x.n, x.anim); } catch (e) { App.aviso(e && e.message ? e.message : 'Código no válido'); }
+          }, 'primario chico')));
+        masMenu.hidden = false;
+        masMenu.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+
       async function borrar(p) {
-        if (!await App.dialogo('Borrar «' + p.n + '»', 'No se puede deshacer.', { si: 'Borrar', peligro: true })) return;
+        if (!await App.dialogo('¿Borrar «' + p.n + '»?', 'No se puede deshacer.', { si: 'Borrar', peligro: true })) return;
         propias = propias.filter(x => x !== p);
         if (origen === p) origen = null;
         await App.llamar('datos.guardar', { nombre: 'escenas', valor: propias }).catch(() => { });
-        pintarMias();
+        pintarRejilla();
       }
-      async function cargar(a, de, n) {
-        if (sucio && !await App.dialogo('¿Descartar cambios?', 'Tu animación actual tiene cambios sin guardar.', { si: 'Descartar' })) return;
-        anim = copia(a); origen = de; nombreAn = String(n).slice(0, 32); nombre.value = nombreAn;
-        t = 0; tocando = true; pintarPlay(); pintarTrans(); pintarLinea(); elegir(0); pintarMias(); enviar();
-        sucio = false;
+      async function cargar(a, de, n, sinPreguntar) {
+        if (!sinPreguntar && sucio && subida && !await App.dialogo('¿Descartar cambios?', 'Tienes cambios sin subir al teclado.', { si: 'Descartar' })) return;
+        anim = B().aEditable(a); origen = de; nombreAn = String(n).slice(0, 32); nombre.value = nombreAn;
+        historial = []; t = 0; sel = 0; sucio = !de; subida = false;
+        tocando = true; pintarPlay(); pintarTrans(); pintarLinea(); elegir(0);
+        if (vistaGal === 0) pintarGaleria();
+        else dibujos.forEach(x => x.cv.closest('.esc-tarjeta').setAttribute('aria-pressed', 'false'));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        document.querySelector('#principal, main')?.scrollTo?.({ top: 0, behavior: 'smooth' });
       }
 
-      async function guardar() {
+      let cola = Promise.resolve();
+      async function subir() {
         nombreAn = (nombre.value.trim() || 'Mi animación').slice(0, 32);
         nombre.value = nombreAn;
         const e = { n: nombreAn, cat: 'Mía', anim: copia(anim) };
         const k = origen ? propias.indexOf(origen) : -1;
         if (k >= 0) propias[k] = e; else propias.unshift(e);
         origen = e;
-        await App.llamar('datos.guardar', { nombre: 'escenas', valor: propias }).catch(() => { });
-        sucio = false;
-        pintarMias();
-        if (enVivo) enviar(true);
-        App.aviso('«' + nombreAn + '» guardada');
+        bSubir.disabled = true;
+        cola = cola.then(async () => {
+          await App.llamar('datos.guardar', { nombre: 'escenas', valor: propias }).catch(() => { });
+          const r = await B().subir(e.anim, e.n);
+          subida = true; sucio = false;
+          const c = r && r.canal;
+          App.aviso(c === 'barras' ? 'En tu teclado. Tu modelo no anima tecla por tecla en vivo: se ve como barras que siguen la animación' : c === 'color' && !B().uniforme(e.anim, d) ? 'En tu teclado. Tu modelo solo muestra un color a la vez en vivo' : '«' + e.n + '» en tu teclado');
+        }).catch(x => App.aviso(x && x.message ? x.message : 'No se pudo subir')).finally(() => { bSubir.disabled = false; pintarEstado(); if (vistaGal === 0) pintarGaleria(); });
       }
+
+      async function compartir() {
+        const nom = nombre.value.trim() || 'Mi animación';
+        const codigo = await B().codificar(anim, nom, d);
+        try { await navigator.clipboard.writeText(codigo); } catch (x) { }
+        const si = await App.dialogo('Compartir «' + nom + '»', 'El código ya está copiado: mándalo a quien quieras y lo importa con «+» en la galería. Para que todos la vean, publícala en la comunidad (necesitas una cuenta de GitHub, es gratis).', { si: 'Publicar en la comunidad', no: 'Listo' });
+        if (!si) return;
+        const e = B().enlacePublicar(nom, codigo);
+        if (e.pegar) App.aviso('Es grande: pega el código (ya copiado) en el campo «Código»');
+        App.llamar('ventana.enlace', { url: e.url }).catch(() => App.aviso('No se pudo abrir el navegador'));
+      }
+
       async function nueva() {
-        await cargar({ fundido: true, pasos: [{ c: '#ffffff', ms: 600 }, { c: '#000000', ms: 600 }] }, null, 'Mi animación ' + (propias.filter(p => p.anim).length + 1));
+        await cargar({ fundido: true, cuadros: [{ ms: 500, c: new Array(B().N).fill(NEGRO) }] }, null, 'Mi animación ' + (propias.filter(p => p.anim).length + 1));
+        alternar(false);
       }
 
-      let cola = Promise.resolve();
-      function enviar(ya) {
-        if (!enVivo) return;
-        clearTimeout(envio);
-        envio = setTimeout(() => {
-          const datos = { nombre: origen && !sucio ? origen.n : '', fundido: anim.fundido, pasos: anim.pasos.map(p => ({ c: p.c, ms: Math.max(30, Math.round(p.ms / vel)) })) };
-          cola = cola.then(() => App.llamar('vivo.colores', datos, { guardar: true })).then(() => { t = 0; }).catch(() => { });
-        }, ya ? 0 : 250);
-      }
-      function parar() {
-        clearTimeout(envio);
-        cola = cola.then(() => App.llamar('vivo.parar', { restaurar: true })).catch(() => { });
-      }
-
-      let previo = performance.now(), raf = 0;
-      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let previo = performance.now(), raf = 0, ultimoTile = 0;
       function cuadro(ahora) {
-        const dt = ahora - previo; previo = ahora;
+        const dt = Math.min(100, ahora - previo); previo = ahora;
         const tt = total();
-        if (tocando && !arrastre) t = (t + dt * vel) % tt;
-        const r = enTiempo(anim, t);
-        vista.pintar(new Array(126).fill(r.color));
-        if (!arrastre) cabezal.style.left = (t / tt * 100) + '%';
+        if (tocando && !arrastre) t = (t + dt) % tt;
+        const r = B().indiceEn(anim, t);
+        vista.pintar(tocando ? B().cuadroEn(anim, t) : anim.cuadros[sel].c);
+        const b = interior.children[tocando ? r.k : sel];
+        if (b && !arrastre) cabezal.style.left = (b.offsetLeft + (tocando ? r.u : 0) * b.offsetWidth) + 'px';
         reloj.textContent = (t / 1000).toFixed(1) + ' / ' + (tt / 1000).toFixed(1) + ' s';
-        [...linea.children].forEach((b, k) => b.classList.toggle('sonando', k === r.k));
-        if (!reduce || !tocando) raf = requestAnimationFrame(cuadro);
-        else raf = setTimeout(() => cuadro(performance.now()), 120);
+        contador.textContent = 'Cuadro ' + ((tocando ? r.k : sel) + 1) + '/' + anim.cuadros.length;
+        if (ahora - ultimoTile > 66) {
+          ultimoTile = ahora;
+          for (const x of dibujos) if (visibles.has(x.cv)) x.pinta(B().cuadroEn(x.anim, ahora));
+        }
+        raf = requestAnimationFrame(cuadro);
       }
       raf = requestAnimationFrame(cuadro);
       const teclas = e => {
         if (e.target.closest('input, textarea, [contenteditable]')) return;
-        if (e.code === 'Space') { e.preventDefault(); alternar(); pintarEstado(); }
+        if (e.code === 'Space') { e.preventDefault(); alternar(); }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); deshacer(); }
       };
       document.addEventListener('keydown', teclas);
-      paradas.push(() => { cancelAnimationFrame(raf); clearTimeout(raf); document.removeEventListener('keydown', teclas); clearTimeout(envio); if (enVivo && (sucio || !origen)) App.llamar('vivo.parar', { restaurar: true }).catch(() => { }); });
+      const alCambiarTam = () => { if (!arrastre) pintarLinea(); };
+      window.addEventListener('resize', alCambiarTam);
+      paradas.push(() => { cancelAnimationFrame(raf); io.disconnect(); document.removeEventListener('keydown', teclas); window.removeEventListener('resize', alCambiarTam); });
 
-      acciones.append(App.boton('Nueva', nueva, 'chico'), App.boton('Guardar', guardar, 'primario chico'));
+      const bSubir = App.boton('Subir al teclado', subir, 'primario chico');
+      acciones.append(App.boton('Nueva', nueva, 'chico'), App.boton('Compartir', compartir, 'chico'), bSubir);
+      const filtros = App.segmentado(['Galería', 'Comunidad'], 0, i => { vistaGal = i; pintarRejilla(); }, true);
+      filtros.classList.add('esc-filtros');
+      const aviso = porTecla ? null : h('p', { class: 'ayuda am-aviso' }, 'Tu teclado guarda pinturas tecla por tecla, pero en vivo solo muestra un color o barras: las animaciones tecla por tecla se ven completas aquí y aproximadas en el teclado.');
       v.append(
         h('div', { class: 'heroe am-heroe' },
           h('div', { class: 'heroe-cabeza' }, nombre, estado),
           tk,
-          h('div', { class: 'am-tiempo' }, pista, regla, transporte)),
+          h('div', { class: 'am-tiempo' }, pista, transporte, pista2, aviso)),
         h('div', { class: 'dos' },
-          h('div', { class: 'columna' }, bColor, bTodo),
-          h('div', { class: 'pegado columna' },
-            App.bloque('Mis animaciones', null, null, mias),
-            App.bloque('Empezar desde', 'Una base para modificar.', null, plantillas))));
-      pintarPlay(); pintarTrans(); pintarLinea(); elegir(0); pintarMias(); pintarEstado();
-      bPlay.addEventListener('click', pintarEstado);
+          h('div', { class: 'columna' }, bPintar),
+          h('div', { class: 'columna' }, bCuadro, bTodo)),
+        h('div', { class: 'am-galeria' }, h('div', { class: 'am-galeria-cabeza' }, h('h2', {}, 'Animaciones'), filtros), rejilla, masMenu));
+      pintarPlay(); pintarTrans(); elegirHerr(0); pintarLinea(); elegir(0); pintarGaleria(); pintarEstado();
     },
     desmontar() { paradas.forEach(f => f()); paradas = []; }
   };
