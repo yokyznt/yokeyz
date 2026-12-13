@@ -5,7 +5,20 @@ namespace Yokeyz.Dispositivos;
 
 record ZonaRgb(string Nombre, int Tipo, int Leds, int Alto, int Ancho, uint[] Matriz);
 
-record ControladorRgb(int Tipo, string Nombre, string Vendedor, List<ZonaRgb> Zonas, List<string> Leds, List<(byte r, byte g, byte b)> Colores);
+record ControladorRgb(int Tipo, string Nombre, string Vendedor, List<ZonaRgb> Zonas, List<string> Leds, List<(byte r, byte g, byte b)> Colores)
+{
+    public string Ubicacion { get; init; } = "";
+
+    public (ushort vid, ushort pid) Usb()
+    {
+        ushort Hex(string k)
+        {
+            int i = Ubicacion.IndexOf(k, StringComparison.OrdinalIgnoreCase);
+            return i >= 0 && i + k.Length + 4 <= Ubicacion.Length && ushort.TryParse(Ubicacion.AsSpan(i + k.Length, 4), System.Globalization.NumberStyles.HexNumber, null, out var v) ? v : (ushort)0;
+        }
+        return (Hex("vid_"), Hex("pid_"));
+    }
+}
 
 sealed class ClienteOpenRgb : IDisposable
 {
@@ -95,7 +108,7 @@ sealed class ClienteOpenRgb : IDisposable
         int tipo = I();
         string nombre = T();
         string vendedor = prot >= 1 ? T() : "";
-        T(); T(); T(); T();
+        T(); T(); T(); string ubicacion = T();
         int modos = H(); I();
         for (int m = 0; m < modos; m++)
         {
@@ -128,7 +141,7 @@ sealed class ClienteOpenRgb : IDisposable
         var colores = new List<(byte, byte, byte)>();
         int ncol = H();
         for (int k = 0; k < ncol; k++) { colores.Add((b[p], b[p + 1], b[p + 2])); p += 4; }
-        return new ControladorRgb(tipo, nombre, vendedor, zonas, nombres, colores);
+        return new ControladorRgb(tipo, nombre, vendedor, zonas, nombres, colores) { Ubicacion = ubicacion };
     }
 
     public void Dispose() { try { s?.Dispose(); } catch { } tcp.Dispose(); }
@@ -236,7 +249,7 @@ sealed class ControladorOpenRgb : IControlador
             for (int i = 0; i < n; i++)
             {
                 var d = c.Datos(i);
-                if (d.Tipo == ClienteOpenRgb.Teclado) res.Add(new Candidato(Familia, ClaveDe(d.Nombre), d.Nombre + " (OpenRGB)", 0, 0));
+                if (d.Tipo == ClienteOpenRgb.Teclado) { var (v, p) = d.Usb(); res.Add(new Candidato(Familia, ClaveDe(d.Nombre), d.Nombre + " (OpenRGB)", v, p)); }
             }
         }
         catch { }

@@ -242,7 +242,9 @@ sealed class Ventana : Form
             if (disp != null) l.Insert(0, disp.Origen);
             return l.Select(c => new { familia = c.Familia, clave = c.Clave, nombre = c.Nombre, vid = (int)c.Vid, pid = (int)c.Pid, actual = c.Clave == actual }).ToList();
         };
-        fijos["teclados.openrgb"] = _ => new { activo = ControladorOpenRgb.Activo() };
+        fijos["teclados.openrgb"] = _ => ServidorOpenRgb.Estado();
+        fijos["teclados.openrgb.instalar"] = _ => { ServidorOpenRgb.Instalar(); return ServidorOpenRgb.Estado(); };
+        fijos["teclados.desconocidos"] = _ => ServidorOpenRgb.Desconocidos(Detector.Listar());
         fijos["ventana.enlace"] = a =>
         {
             var url = a?["url"]?.GetValue<string>() ?? "";
@@ -302,6 +304,7 @@ sealed class Ventana : Form
         {
             IDispositivo? nuevo = null;
             bool perdido = false;
+            if (actual == null || actual is DispositivoGenerico) ServidorOpenRgb.Arrancar();
             if (actual == null)
             {
                 var c = Detector.Preferido(Detector.Listar(), LeerElegido());
@@ -397,6 +400,7 @@ sealed class Ventana : Form
     {
         reloj.Stop();
         CerrarActual();
+        ServidorOpenRgb.Cerrar();
         base.OnFormClosing(e);
     }
 }

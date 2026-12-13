@@ -183,7 +183,7 @@
       return App.llamar('pintar.poner', { colores: n.cuadros[0].c, capa }, { guardar: true }).then(() => ({ canal: 'pintura' }));
     }
     const s = secuencia(n, f);
-    return App.llamar('vivo.animacion', { activo: true, cuadros: s.cuadros, retrasoMs: s.retrasoMs, nombre, canal: 'auto', fundido: n.fundido }, { guardar: true });
+    return App.llamar('vivo.animacion', { activo: true, cuadros: s.cuadros, retrasoMs: s.retrasoMs, nombre, canal: porTeclaReal(m) ? 'auto' : 'color', fundido: n.fundido }, { guardar: true });
   }
 
   function miniatura(canvas, d) {

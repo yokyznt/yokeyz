@@ -75,10 +75,28 @@
           location.reload();
         }, (md.tam || 'tkl') === t ? 'primario chico' : 'chico')))));
       }
-      if ((e.familia || 'rongyuan') !== 'rongyuan') App.llamar('teclados.openrgb').then(r => {
-        if (r && r.activo) return;
-        v.append(h('div', { class: 'dos-iguales' }, App.bloque('Más teclados', 'Con OpenRGB (gratis) Yokeyz controla las luces de teclados Razer, Corsair, Logitech, SteelSeries y más. Ábrelo con el servidor SDK encendido y aparecerá en la lista.', [App.boton('openrgb.org', () => App.llamar('ventana.enlace', { url: 'https://openrgb.org' }), 'chico')])));
-      }).catch(() => { });
+      if ((e.familia || 'rongyuan') !== 'rongyuan') {
+        const caja = h('div', { class: 'dos-iguales' });
+        v.append(caja);
+        const pintarMas = async () => {
+          const [r, otros] = await Promise.all([App.llamar('teclados.openrgb', {}, { silencio: true }).catch(() => null), App.llamar('teclados.desconocidos', {}, { silencio: true }).catch(() => [])]);
+          if (!caja.isConnected) return;
+          caja.replaceChildren();
+          if (r && !r.activo) {
+            let texto, acc = [];
+            if (r.descargando) texto = 'Descargando OpenRGB… ' + r.progreso + '%';
+            else if (r.instalado) texto = 'OpenRGB está instalado; Yokeyz lo abre solo y tu teclado aparecerá en unos segundos.';
+            else {
+              texto = r.error || 'Yokeyz puede usar OpenRGB (gratis, 21 MB) para mover las luces de cientos de teclados: Redragon, Razer, Corsair, Logitech, HyperX, Aula y más.';
+              acc = [App.boton('Activar luces de más marcas', async () => { await App.llamar('teclados.openrgb.instalar'); pintarMas(); }, 'primario chico')];
+            }
+            caja.append(App.bloque('Más teclados', texto, acc));
+            if (r.descargando || r.instalado) setTimeout(pintarMas, 1500);
+          }
+          if (otros && otros.length) caja.append(App.bloque('¿Tu teclado no aparece?', 'Las teclas y macros ya funcionan. Para sus luces, manda su ID y lo agregamos.', otros.slice(0, 3).map(o => App.boton(o.nombre + ' · ' + o.vid + ':' + o.pid, () => App.llamar('ventana.enlace', { url: 'https://github.com/yokyznt/yokeyz-comunidad/issues/new?labels=soporte&title=' + encodeURIComponent('Soporte: ' + o.nombre + ' ' + o.vid + ':' + o.pid) + '&body=' + encodeURIComponent('Teclado: ' + o.nombre + '\nVID:PID: ' + o.vid + ':' + o.pid + '\nMarca y modelo: ') }), 'chico'))));
+        };
+        pintarMas();
+      }
     }
   };
 })();
