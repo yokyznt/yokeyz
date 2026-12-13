@@ -304,17 +304,20 @@ sealed class Ventana : Form
         {
             IDispositivo? nuevo = null;
             bool perdido = false;
-            if (actual == null || actual is DispositivoGenerico) ServidorOpenRgb.Arrancar();
             if (actual == null)
             {
-                var c = Detector.Preferido(Detector.Listar(), LeerElegido());
+                var lista = Detector.Listar();
+                if (!lista.Any(x => x.Familia != "generico")) ServidorOpenRgb.Arrancar();
+                var c = Detector.Preferido(lista, LeerElegido());
                 if (c != null) nuevo = Preparar(Detector.Abrir(c));
             }
             else if (actual is DispositivoRongYuan r && r.Teclado.Pedir(new byte[] { 0x84 }) == null) perdido = true;
             else if (actual is IVigilable v && !v.Vivo()) perdido = true;
             else if (actual is DispositivoGenerico)
             {
-                var c = Detector.Preferido(Detector.Listar(), LeerElegido());
+                var lista = Detector.Listar();
+                if (!lista.Any(x => x.Familia != "generico")) ServidorOpenRgb.Arrancar();
+                var c = Detector.Preferido(lista, LeerElegido());
                 if (c != null && c.Familia != "generico") { nuevo = Preparar(Detector.Abrir(c)); perdido = nuevo != null; }
             }
             BeginInvoke(() =>
