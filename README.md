@@ -101,6 +101,8 @@ Todo el código de Yokeyz está en este repositorio bajo licencia [MIT](LICENSE)
 
 - **Sin telemetría ni cuentas.** Solo se conecta a internet para buscar actualizaciones en GitHub y, en teclados VIA, para descargar el mapa del teclado desde usevia.app.
 - **Verifica tu descarga.** Cada release trae el SHA-256 de sus archivos. En PowerShell: `Get-FileHash .\Yokeyz-2.0.1-Setup.exe`.
+- **Análisis de VirusTotal** del instalador 2.0.1: [ver reporte](https://www.virustotal.com/gui/file/f588277ecb2c5c0895ba83631f93327e5f7e9dea791f0c83568699a5d976a9d3).
+- **Compilado en público:** cada release se construye también en [GitHub Actions](https://github.com/yokyznt/yokeyz/actions) y trae `SHA256-github.txt`.
 - **Compílalo tú mismo** con los pasos de abajo y obtendrás el mismo programa.
 - El aviso de SmartScreen aparece porque el programa no tiene firma de pago, no porque tenga algo malo.
 
