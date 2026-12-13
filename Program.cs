@@ -35,14 +35,16 @@ static class Sonda
     public static int Correr(string salida)
     {
         var res = new Dictionary<string, object?>();
-        using var t = Teclado.Abrir();
-        if (t == null) { File.WriteAllText(salida, "{\"error\":\"sin teclado\"}"); return 1; }
+        var tec = Teclado.Abrir();
+        if (tec == null) { File.WriteAllText(salida, "{\"error\":\"sin teclado\"}"); return 1; }
+        using var d = new Dispositivos.DispositivoRongYuan(tec);
+        var t = d.Teclado;
         res["ruta"] = t.Ruta;
         res["pid"] = t.Pid;
         foreach (byte c in new byte[] { 0x8F, 0x80, 0x84, 0x87, 0x88, 0x83, 0x86, 0x89, 0x91, 0xE6 })
             res[c.ToString("X2")] = t.Pedir(new[] { c }) is { } r ? Convert.ToHexString(r[..24]) : null;
         var m = new Dictionary<string, Func<System.Text.Json.Nodes.JsonNode?, object?>>();
-        Modulos.Registrar(m, () => t);
+        d.Registrar(m);
         foreach (var (k, a) in new (string, string?)[] { ("estado", null), ("luces.leer", null), ("pintar.leer", "{\"capa\":0}"), ("teclas.leer", "{\"capa\":0}"), ("fn.leer", "{\"so\":0}"), ("macros.leer", "{\"n\":0}"), ("mag.leer", null), ("ajustes.leer", null), ("anim.limites", null) })
         {
             try { res[k] = m[k](a == null ? null : System.Text.Json.Nodes.JsonNode.Parse(a)); }

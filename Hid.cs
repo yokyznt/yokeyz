@@ -30,7 +30,9 @@ sealed class Teclado : IDisposable
         eventos = ev;
     }
 
-    public static Teclado? Abrir()
+    public record GrupoHid(ushort Vid, ushort Pid, string Cfg, string? Ev);
+
+    public static List<GrupoHid> Candidatos()
     {
         var grupos = new Dictionary<(ushort, ushort), (string? cfg, string? ev)>();
         foreach (var (ruta, vid, p, up, u) in Nativo.Listar())
@@ -41,25 +43,35 @@ sealed class Teclado : IDisposable
             else if (u == 0x01) g.ev = ruta;
             grupos[(vid, p)] = g;
         }
-        foreach (var ((vid, pid), g) in grupos.OrderByDescending(x => x.Key.Item1 == 12625))
-        {
-            if (g.cfg == null) continue;
-            var h = Nativo.Abrir(g.cfg);
-            if (h.IsInvalid) continue;
-            SafeFileHandle? ev = null;
-            if (g.ev != null)
-            {
-                ev = Nativo.Abrir(g.ev, true);
-                if (ev.IsInvalid) ev = null;
-            }
-            var t = new Teclado(g.cfg, vid, pid, h, ev);
-            var r = t.Pedir(new byte[] { 0x8F });
-            if (r == null || r[0] != 0x8F) { t.Dispose(); continue; }
-            t.Id = r[1] | r[2] << 8 | r[3] << 16 | r[4] << 24;
-            if (ev != null) t.IniciarLector();
-            return t;
-        }
+        return grupos.OrderByDescending(x => x.Key.Item1 == 12625)
+            .Where(x => x.Value.cfg != null)
+            .Select(x => new GrupoHid(x.Key.Item1, x.Key.Item2, x.Value.cfg!, x.Value.ev))
+            .ToList();
+    }
+
+    public static Teclado? Abrir()
+    {
+        foreach (var g in Candidatos())
+            if (Abrir(g) is { } t) return t;
         return null;
+    }
+
+    public static Teclado? Abrir(GrupoHid g)
+    {
+        var h = Nativo.Abrir(g.Cfg);
+        if (h.IsInvalid) return null;
+        SafeFileHandle? ev = null;
+        if (g.Ev != null)
+        {
+            ev = Nativo.Abrir(g.Ev, true);
+            if (ev.IsInvalid) ev = null;
+        }
+        var t = new Teclado(g.Cfg, g.Vid, g.Pid, h, ev);
+        var r = t.Pedir(new byte[] { 0x8F });
+        if (r == null || r[0] != 0x8F) { t.Dispose(); return null; }
+        t.Id = r[1] | r[2] << 8 | r[3] << 16 | r[4] << 24;
+        if (ev != null) t.IniciarLector();
+        return t;
     }
 
     public static byte[] Armar(ReadOnlySpan<byte> datos, Suma suma)
@@ -164,8 +176,16 @@ sealed class Teclado : IDisposable
     }
 }
 
+record InfoHid(string Ruta, ushort Vid, ushort Pid, ushort Up, ushort U, string Producto);
+
 static class Nativo
 {
+    static bool EsVidDe(string ruta, Func<ushort, bool> vid)
+    {
+        int i = ruta.IndexOf("vid_", StringComparison.OrdinalIgnoreCase);
+        return i >= 0 && i + 8 <= ruta.Length && ushort.TryParse(ruta.AsSpan(i + 4, 4), System.Globalization.NumberStyles.HexNumber, null, out var v) && vid(v);
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     struct SpDid { public int cbSize; public Guid g; public int flags; public IntPtr r; }
 
@@ -194,13 +214,20 @@ static class Nativo
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern SafeFileHandle CreateFile(string n, uint a, uint s, IntPtr sec, uint c, uint f, IntPtr t);
     [DllImport("kernel32.dll", SetLastError = true)] public static extern bool ReadFile(SafeFileHandle h, byte[] b, int n, out int leidos, IntPtr o);
     [DllImport("kernel32.dll")] public static extern bool CancelIoEx(SafeFileHandle? h, IntPtr o);
+    [DllImport("hid.dll", CharSet = CharSet.Unicode)] static extern bool HidD_GetProductString(SafeFileHandle h, char[] b, int n);
+
+    public static SafeFileHandle AbrirAsincrono(string ruta) =>
+        CreateFile(ruta, 0xC0000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero);
 
     public static SafeFileHandle Abrir(string ruta, bool leer = false) =>
         CreateFile(ruta, leer ? 0xC0000000 : 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
 
-    public static List<(string ruta, ushort vid, ushort pid, ushort up, ushort u)> Listar()
+    public static List<(string ruta, ushort vid, ushort pid, ushort up, ushort u)> Listar() =>
+        ListarTodo(v => Teclado.Vids.Contains(v)).Select(x => (x.Ruta, x.Vid, x.Pid, x.Up, x.U)).ToList();
+
+    public static List<InfoHid> ListarTodo(Func<ushort, bool>? vid = null)
     {
-        var res = new List<(string, ushort, ushort, ushort, ushort)>();
+        var res = new List<InfoHid>();
         HidD_GetHidGuid(out var g);
         var set = SetupDiGetClassDevs(ref g, IntPtr.Zero, IntPtr.Zero, 0x12);
         try
@@ -215,7 +242,7 @@ static class Nativo
                     Marshal.WriteInt32(det, IntPtr.Size == 8 ? 8 : 6);
                     if (!SetupDiGetDeviceInterfaceDetail(set, ref did, det, req, out _, IntPtr.Zero)) continue;
                     var ruta = Marshal.PtrToStringUni(det + 4)!;
-                    if (!ruta.Contains("vid_3151", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (vid != null && !EsVidDe(ruta, vid)) continue;
                     using var h = CreateFile(ruta, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
                     if (h.IsInvalid) continue;
                     var at = new Atributos { Size = Marshal.SizeOf<Atributos>() };
@@ -227,7 +254,9 @@ static class Nativo
                         if (HidP_GetCaps(pp, ref c) == 0x110000) { up = c.UsagePage; u = c.Usage; }
                         HidD_FreePreparsedData(pp);
                     }
-                    res.Add((ruta, at.VendorID, at.ProductID, up, u));
+                    var nb = new char[128];
+                    var producto = HidD_GetProductString(h, nb, nb.Length * 2) ? new string(nb).TrimEnd('\0').Trim() : "";
+                    res.Add(new InfoHid(ruta, at.VendorID, at.ProductID, up, u, producto));
                 }
                 finally { Marshal.FreeHGlobal(det); }
             }

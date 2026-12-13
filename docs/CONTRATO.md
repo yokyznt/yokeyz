@@ -64,6 +64,14 @@ Colores siempre como `"#rrggbb"`. Distancias en milímetros (número). Índices 
 | `respaldo.restaurar` | `{archivo}` | `{}` |
 | `datos.leer` | `{nombre}` | valor JSON o null (archivo `%LOCALAPPDATA%\Yokeyz\datos\<nombre>.json`) |
 | `datos.guardar` | `{nombre, valor}` | `{}` |
+| `teclados.lista` | — | `[{familia, clave, nombre, vid, pid, actual}]` (RongYuan, VIA, Dynamic Lighting, OpenRGB y al final el genérico) |
+| `teclados.elegir` | `{clave, reabrir?}` | `{}`; guarda la elección y abre ese teclado |
+| `teclados.openrgb` | — | `{activo}` (servidor SDK en 127.0.0.1:6742) |
+| `via.importar` | `{json}` | `{clave}`; guarda la definición VIA en `%LOCALAPPDATA%\Yokeyz\via\<vid>_<pid>.json` |
+| `generico.tam` | `{tam:"100"|"tkl"|"60"}` | `{clave}`; reinicia el mapa del modo genérico |
+| `ventana.enlace` | `{url}` | `{}`; solo openrgb.org y the-via/keyboards |
+
+`estado.modelo.caps` (todas las familias): `{lucesFirmware, lucesPorTecla, lucesStream, lateral, reasignar, capas, fn, macros, magnetico, ajustes, respaldos, efectos:[modos], teclas:[{i, x, y, an, al, hid, etiqueta}] | null}`. La UI oculta lo que valga `false`; `teclas` null = distribución del catálogo RongYuan. Teclas QMK sin equivalente viajan como `[254, hi, lo, 0]`.
 
 ### Eventos
 

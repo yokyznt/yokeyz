@@ -6,7 +6,9 @@
     titulo: 'Ajustes',
     ayuda: 'Respuesta, ahorro de energía y respaldos.',
     async montar(v) {
-      const [a, e] = await Promise.all([App.llamar('ajustes.leer'), App.llamar('estado').catch(() => ({}))]);
+      const caps = App.caps();
+      const conAjustes = caps.ajustes !== false, conRespaldos = caps.respaldos !== false;
+      const [a, e] = await Promise.all([conAjustes ? App.llamar('ajustes.leer') : Promise.resolve({ polling: 1000, sueno: {} }), App.llamar('estado').catch(() => ({}))]);
       const md = App.modelo();
       const dato = (t, valor) => h('div', {}, h('span', { class: 'etiqueta' }, t), h('b', { class: 'mono' }, valor));
       const poner = c => App.llamar('ajustes.poner', c, { guardar: true }).then(() => App.aviso('Guardado')).catch(() => { });
@@ -30,10 +32,26 @@
             }, 'chico'))));
         });
       }
+      const importarVia = () => {
+        const entrada = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' } });
+        entrada.addEventListener('change', async () => {
+          const f = entrada.files && entrada.files[0];
+          if (!f) return;
+          try {
+            const r = await App.llamar('via.importar', { json: await f.text() });
+            await App.llamar('teclados.elegir', { clave: r.clave, reabrir: true });
+            App.aviso('Definición importada');
+            location.reload();
+          } catch (x) { App.aviso(x.message || 'No se pudo importar'); }
+        });
+        return h('span', {}, entrada, App.boton('Importar JSON', () => entrada.click(), 'primario chico'));
+      };
       v.append(h('div', { class: 'datos aj-datos' },
-        dato('Teclado', md.nombre || 'R85HE'),
+        dato('Teclado', md.nombre || 'Teclado'),
         dato('Firmware', e.version || '—'),
         dato('Teclas', String(md.teclas.length))),
+        !conAjustes ? h('div', { class: 'dos-iguales' }, h('div', { class: 'columna' },
+          e.modelo && e.modelo.sinDefinicion ? App.bloque('Definición VIA', 'Yokeyz no encontró el mapa de este teclado. Importa el JSON de VIA de tu teclado (lo da el fabricante o está en github.com/the-via/keyboards).', [importarVia()]) : conRespaldos ? App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista) : App.bloque('Este teclado', 'Este teclado no tiene ajustes internos que Yokeyz pueda cambiar.' + (md.aviso && md.familia !== 'generico' ? ' ' + md.aviso.replace(/\.?$/, '.') : ''), null))) :
         h('div', { class: 'dos-iguales' },
         h('div', { class: 'columna' },
           App.bloque('Polling', null, [hz], polling),
@@ -42,13 +60,25 @@
             App.rango('Estabilidad del Rapid Trigger', { min: 0, max: 125, paso: 25, valor: a.rtEstabilidad, formato: x => x + ' ms', alCambiar: x => poner({ rtEstabilidad: x }) }),
             h('div', { class: 'separa-control' }),
             App.interruptor('WASD funciona como flechas', a.wasd, x => poner({ wasd: x })),
-            App.interruptor('Evitar toques accidentales', a.antiToque, x => poner({ antiToque: x })))),
+            App.interruptor('Evitar teclas fantasma (recomendado)', a.antiToque, x => { try { localStorage.setItem('yk-antifantasma', x ? 'si' : 'no'); } catch (e) { } poner({ antiToque: x }); }))),
         h('div', { class: 'columna' },
           App.bloque('Reposo', null, null,
             App.rango('Apagar luces tras', { min: 1, max: 120, valor: Math.max(1, a.sueno.min), formato: x => x + ' min', alCambiar: x => poner({ sueno: { min: x } }) }),
             App.rango('Reposo profundo tras', { min: 1, max: 240, valor: Math.max(1, a.sueno.profundoMin), formato: x => x + ' min', alCambiar: x => poner({ sueno: { profundoMin: x } }) })),
           App.bloque('Respaldos', null, [App.boton('Crear respaldo', async () => { await App.llamar('respaldo.crear', {}, { guardar: true }); App.aviso('Respaldo creado'); pintarRespaldos(); }, 'chico')], lista))));
-      pintarRespaldos();
+      if (conRespaldos) pintarRespaldos();
+      if (md.familia === 'generico') {
+        const tams = [['100', '100%'], ['tkl', 'TKL'], ['60', '60%']];
+        v.append(h('div', { class: 'dos-iguales' }, App.bloque('Distribución', md.aviso || null, tams.map(([t, n]) => App.boton(n, async () => {
+          await App.llamar('generico.tam', { tam: t }, { guardar: true });
+          await App.llamar('teclados.elegir', { clave: e.clave, reabrir: true });
+          location.reload();
+        }, (md.tam || 'tkl') === t ? 'primario chico' : 'chico')))));
+      }
+      if ((e.familia || 'rongyuan') !== 'rongyuan') App.llamar('teclados.openrgb').then(r => {
+        if (r && r.activo) return;
+        v.append(h('div', { class: 'dos-iguales' }, App.bloque('Más teclados', 'Con OpenRGB (gratis) Yokeyz controla las luces de teclados Razer, Corsair, Logitech, SteelSeries y más. Ábrelo con el servidor SDK encendido y aparecerá en la lista.', [App.boton('openrgb.org', () => App.llamar('ventana.enlace', { url: 'https://openrgb.org' }), 'chico')])));
+      }).catch(() => { });
     }
   };
 })();

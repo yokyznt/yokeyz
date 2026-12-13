@@ -117,5 +117,18 @@
     };
   }
 
-  window.Geometria = { crear, NOMBRES };
+  function desdeTeclas(lista) {
+    const teclas = lista.map(k => ({ n: k.etiqueta || NOMBRES[k.hid] || ('HID ' + k.hid), t: k.etiqueta || NOMBRES[k.hid] || '', i: k.i, hid: k.hid, x: k.x, y: k.y, w: k.an || 1, h: k.al || 1 }));
+    const tam = Math.max(126, ...teclas.map(t => t.i + 1));
+    const matriz = new Array(tam).fill(0);
+    teclas.forEach(t => { matriz[t.i] = t.hid; });
+    return {
+      teclas, matriz, posiciones: tam,
+      ancho: teclas.length ? Math.max(...teclas.map(t => t.x + t.w)) : 1,
+      alto: teclas.length ? Math.max(...teclas.map(t => t.y + t.h)) : 1,
+      perilla: null, fnSupuesto: null
+    };
+  }
+
+  window.Geometria = { crear, desdeTeclas, NOMBRES };
 })();
