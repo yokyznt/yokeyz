@@ -246,7 +246,7 @@ sealed class Ventana : Form
         fijos["ventana.enlace"] = a =>
         {
             var url = a?["url"]?.GetValue<string>() ?? "";
-            if (url != "https://openrgb.org" && !url.StartsWith("https://github.com/the-via/keyboards")) throw new InvalidOperationException("Enlace no permitido");
+            if (url != "https://openrgb.org" && !url.StartsWith("https://github.com/the-via/keyboards") && !url.StartsWith("https://github.com/yokyznt/yokeyz-comunidad")) throw new InvalidOperationException("Enlace no permitido");
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
             return new { };
         };

@@ -167,6 +167,40 @@ sealed class DispositivoLampArray : IDispositivo, IVigilable
         }) { IsBackground = true }.Start();
     }
 
+    void Reproducir(List<(byte r, byte g, byte b)[]> cuadros, int retraso, bool fundido)
+    {
+        Parar();
+        var cs = new CancellationTokenSource();
+        corte = cs;
+        var tk = cs.Token;
+        int n = actuales.Length;
+        var idx = Enumerable.Range(0, n).ToArray();
+        new Thread(() =>
+        {
+            try
+            {
+                var reloj = System.Diagnostics.Stopwatch.StartNew();
+                var buf = new (byte, byte, byte)[n];
+                while (!tk.IsCancellationRequested)
+                {
+                    double pos = reloj.Elapsed.TotalMilliseconds / retraso;
+                    int k = (int)(pos % cuadros.Count), k2 = (k + 1) % cuadros.Count;
+                    double u = fundido ? pos - Math.Floor(pos) : 0;
+                    var a = cuadros[k]; var b = cuadros[k2];
+                    for (int i = 0; i < n; i++)
+                    {
+                        (byte r, byte g, byte b) x = i < a.Length ? a[i] : ((byte)0, (byte)0, (byte)0);
+                        (byte r, byte g, byte b) y = i < b.Length ? b[i] : x;
+                        buf[i] = ((byte)(x.r + (y.r - x.r) * u), (byte)(x.g + (y.g - x.g) * u), (byte)(x.b + (y.b - x.b) * u));
+                    }
+                    l.Poner(idx, buf);
+                    Thread.Sleep(fundido ? 33 : Math.Min(retraso, 50));
+                }
+            }
+            catch { }
+        }) { IsBackground = true }.Start();
+    }
+
     public void Registrar(Dictionary<string, Func<JsonNode?, object?>> m)
     {
         m["estado"] = _ => new { conectado = true, id = Origen.Vid << 16 | Origen.Pid, vid = Origen.Vid, pid = Origen.Pid, version = Origen.Familia == "openrgb" ? "OpenRGB" : "Dynamic Lighting", perfil = 0 };
@@ -192,6 +226,16 @@ sealed class DispositivoLampArray : IDispositivo, IVigilable
             Animar(pasos, a?["fundido"]?.GetValue<bool>() ?? true);
             nombreAnim = a?["nombre"]?.GetValue<string>() ?? "";
             return new { };
+        };
+        m["vivo.animacion"] = a =>
+        {
+            if (!(a?["activo"]?.GetValue<bool>() ?? false)) { Parar(); return new { }; }
+            var cuadros = a?["cuadros"]?.AsArray().Select(x => x!.AsArray().Select(y => Lampara.DeHex(y?.GetValue<string>())).ToArray()).ToList() ?? throw new InvalidOperationException("Faltan cuadros");
+            if (cuadros.Count == 0) throw new InvalidOperationException("La animación no tiene cuadros");
+            int retraso = Math.Clamp(a?["retrasoMs"]?.GetValue<int>() ?? 80, 20, 5000);
+            Reproducir(cuadros, retraso, a?["fundido"]?.GetValue<bool>() ?? true);
+            nombreAnim = a?["nombre"]?.GetValue<string>() ?? "";
+            return new { canal = "teclas", retrasoMs = retraso };
         };
         m["vivo.parar"] = a =>
         {

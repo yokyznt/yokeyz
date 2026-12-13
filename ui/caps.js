@@ -1,6 +1,7 @@
 (function (raiz) {
   const REGLAS = {
     escenas: c => !!(c.lucesFirmware || c.lucesStream),
+    animar: c => !!c.lucesStream,
     pintar: c => !!c.lucesPorTecla,
     teclas: c => !!(c.reasignar || c.macros),
     magnetico: c => !!c.magnetico,

@@ -90,6 +90,7 @@
   ];
   const CATS = ['Todas', 'Pasivos', 'Reactivos', 'Con tu PC', 'Mías'];
   const aHex = a => '#' + a.map(x => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('');
+  window.Animaciones = { PLANTILLAS: ANIMADAS, color: colorAnim };
   const MODOS_PERMITIDOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19];
   const DIRS = { 4: 4, 7: 2, 11: 2, 12: 2, 15: 2 };
   const PALETA = ['#ff1020', '#ff7a1a', '#ffd400', '#2fe06a', '#00e5ff', '#2d7dff', '#9b5cff', '#ff3d9a', '#ffffff'];
@@ -173,9 +174,10 @@
       let l = fw ? await App.llamar('luces.leer') : { modo: 0, velocidad: 2, brillo: 4, color: '#ffffff', arcoiris: false };
       let s = Object.assign({ modo: 0, velocidad: 2, brillo: 4, color: '#ffffff', arcoiris: false }, l.lateral || {});
       delete l.lateral;
-      let vivoAnim = ev.animacion && ev.nombre ? [...propias, ...ANIMADAS].find(x => x.anim && x.n === ev.nombre) || null : null;
+      const PORTECLA = stream ? Biblioteca.plantillas(d) : [];
+      let vivoAnim = ev.animacion && ev.nombre ? [...propias, ...PORTECLA, ...ANIMADAS].find(x => x.anim && x.n === ev.nombre) || null : null;
       let pcAct = ev.musica ? PC.find(p => p.pc.tipo === 'musica' && p.pc.estilo === (ev.estilo || 0)) : ev.pantalla ? PC.find(p => p.pc.tipo === 'pantalla' && p.pc.zona === (ev.zona || 'todo')) : null;
-      let velA = 2, editor = null, ganancia = ev.ganancia || 1;
+      let velA = 2, ganancia = ev.ganancia || 1;
       let cat = 'Todas', activa = vivoAnim || pcAct, previa = null, imagen = null, nombreActual = activa ? activa.n : fw ? Z.MODOS[l.modo] || '' : 'Elige un efecto';
       try { cat = localStorage.getItem('yk-esc-cat') || 'Todas'; } catch (x) { }
       const cats = CATS.filter(c => fw || (c !== 'Reactivos' && (c !== 'Pasivos' || stream) && (c !== 'Con tu PC' || stream)));
@@ -204,7 +206,7 @@
       const conActual = e => e.efecto ? Object.assign({}, l, { modo: e.l.modo, direccion: 0 }) : e.l;
       const brillo = x => 0.35 + (x == null ? 4 : x) / 4 * 0.65;
       const uniforme = c => new Array(126).fill(c);
-      const cuadroTarjeta = (e, t) => e.pc ? cuadroPc(e.pc, t) : e.anim ? uniforme(colorAnim(e.anim, t, e === vivoAnim ? VEL_ANIM[velA] : 1)) : cuadroDe(conActual(e), t, d);
+      const cuadroTarjeta = (e, t) => e.pc ? cuadroPc(e.pc, t) : e.anim ? Biblioteca.cuadroEn(e.anim, t * (e === vivoAnim ? VEL_ANIM[velA] : 1)) : cuadroDe(conActual(e), t, d);
 
       async function cargarImagen() {
         imagen = fw && l.modo === 13 ? ((await App.llamar('pintar.leer', { capa: l.capa || 0 }).catch(() => null)) || {}).colores || null : null;
@@ -218,12 +220,12 @@
       const nombre = h('span', { class: 'esc-nombre' }, nombreActual);
       const etiqueta = h('span', { class: 'esc-cat' }, 'En tu teclado');
       function rotulo() {
-        nombre.textContent = editor ? editor.e.n : previa ? previa.n : nombreActual;
-        etiqueta.textContent = editor ? 'Creando' : previa ? 'Vista previa' : vivoAnim || pcAct ? 'En tu teclado · con Yokeyz abierto' : 'En tu teclado';
+        nombre.textContent = previa ? previa.n : nombreActual;
+        etiqueta.textContent = previa ? 'Vista previa' : vivoAnim || pcAct ? 'En tu teclado · con Yokeyz abierto' : 'En tu teclado';
       }
 
       paradas.push(bucle(t => {
-        const fuente = editor ? editor.e : previa;
+        const fuente = previa;
         const pb = previa && previa.b ? previa.b : s;
         const cuadro = fuente ? cuadroTarjeta(fuente, t) : vivoAnim || pcAct ? cuadroTarjeta(vivoAnim || pcAct, t) : l.modo === 13 && imagen ? imagen : cuadroDe(l, t, d);
         const br = fuente && fuente.l ? conActual(fuente).brillo : l.brillo;
@@ -267,9 +269,9 @@
         const base = ESCENAS.filter(vale);
         const mias = propias.map((e, i) => [e, true, i]).filter(([e]) => vale(e));
         const x = a => a.map(e => [e, false]);
-        const pasivos = [...base.filter(e => e.cat === 'Pasivo'), ...(stream ? ANIMADAS : [])], reactivos = base.filter(e => e.cat === 'Reactivo');
+        const pasivos = [...base.filter(e => e.cat === 'Pasivo'), ...(stream ? [...PORTECLA, ...ANIMADAS] : [])], reactivos = base.filter(e => e.cat === 'Reactivo');
         const lista = cat === 'Mías' ? mias : cat === 'Pasivos' ? x(pasivos) : cat === 'Reactivos' ? x(reactivos) : cat === 'Con tu PC' ? x(stream ? PC : []) : [...mias, ...x(pasivos), ...x(reactivos), ...x(stream ? PC : [])];
-        if (stream && (cat === 'Pasivos' || cat === 'Mías')) rejilla.append(h('div', { class: 'esc-celda' }, h('button', { class: 'esc-tarjeta esc-crear', type: 'button', onclick: () => abrirEditor(null) },
+        if (stream && (cat === 'Pasivos' || cat === 'Mías')) rejilla.append(h('div', { class: 'esc-celda' }, h('button', { class: 'esc-tarjeta esc-crear', type: 'button', onclick: () => editarEn(null) },
           h('span', { class: 'esc-mas', 'aria-hidden': 'true' }, '+'), h('span', { class: 'esc-pie' }, h('span', { class: 'esc-t' }, 'Crear animación'), h('span', { class: 'esc-c' }, 'Tuya')))));
         if (!lista.length) rejilla.append(h('p', { class: 'esc-vacio' }, 'Aún no tienes nada guardado. Crea una animación o ajusta tus luces y pulsa «Guardar».'));
         lista.forEach(([e, p, i]) => rejilla.append(tarjeta(e, p, i)));
@@ -290,11 +292,10 @@
       const capaCaja = h('div', { class: 'control' });
       function controles() {
         dibujos.forEach(x => x.b.setAttribute('aria-pressed', x.e === activa || x.e === vivoAnim || x.e === pcAct ? 'true' : 'false'));
-        bAjustar.style.display = !fw || vivoAnim || pcAct || editor ? 'none' : '';
-        bAnim.style.display = vivoAnim && !editor ? '' : 'none';
-        bPc.style.display = pcAct && !editor ? '' : 'none';
+        bAjustar.style.display = !fw || vivoAnim || pcAct ? 'none' : '';
+        bAnim.style.display = vivoAnim ? '' : 'none';
+        bPc.style.display = pcAct ? '' : 'none';
         pintarPc();
-        bEditor.style.display = editor ? '' : 'none';
         vel.desactivar(Z.SIN_VEL.includes(l.modo));
         color.style.display = Z.SIN_COLOR.includes(l.modo) ? 'none' : '';
         arc.style.display = Z.SIN_COLOR.includes(l.modo) ? 'none' : '';
@@ -326,12 +327,11 @@
 
       function mandarAnim() {
         const an = vivoAnim, f = VEL_ANIM[velA];
-        cola = cola.then(() => App.llamar('vivo.colores', { nombre: an.n, fundido: an.anim.fundido, pasos: an.anim.pasos.map(p => ({ c: p.c, ms: Math.round(p.ms / f) })) }, { guardar: true })).catch(() => { });
+        cola = cola.then(() => Biblioteca.subir(an.anim, an.n, f)).catch(() => { });
         return cola;
       }
 
       function aplicar(e) {
-        editor = null;
         previa = null;
         if (e.pc) {
           activa = pcAct = e; vivoAnim = null; nombreActual = e.n;
@@ -379,7 +379,7 @@
 
       const animVel = App.rango('Velocidad', { min: 0, max: 4, valor: velA, alCambiar: x => { velA = x; if (vivoAnim) mandarAnim(); } });
       const bAnim = App.bloque('Animación', 'Se ve en tu teclado mientras Yokeyz esté abierto.', null, animVel,
-        h('div', { class: 'an-botones' }, App.boton('Editar copia', () => abrirEditor(vivoAnim), 'chico'), App.boton('Detener', detenerAnim, 'chico')));
+        h('div', { class: 'an-botones' }, App.boton('Editar', () => editarEn(vivoAnim), 'chico'), App.boton('Detener', detenerAnim, 'chico')));
       const pcCaja = h('div');
       const bPc = App.bloque('Con tu PC', 'Funciona mientras Yokeyz esté abierto.', null, pcCaja);
       function pintarPc() {
@@ -406,55 +406,9 @@
         rotulo(); await cargarImagen(); controles();
       }
 
-      const edNombre = h('input', { class: 'campo an-nombre', maxlength: 32, 'aria-label': 'Nombre de la animación', spellcheck: 'false', oninput: () => { editor.e.n = edNombre.value || 'Mi animación'; rotulo(); } });
-      const edPasos = h('div', { class: 'an-pasos' });
-      const pasoSel = () => editor.e.anim.pasos[editor.sel];
-      const edColor = App.selectorColor('#ff0040', c => { pasoSel().c = c; pintarPasos(); });
-      const fijarDur = x => { pasoSel().ms = Math.round(x * 1000); };
-      const edDur = App.rango('Cuánto dura este color', { min: 0.1, max: 3, paso: 0.1, valor: 0.6, formato: x => x.toFixed(1) + ' s', alMover: fijarDur, alCambiar: fijarDur });
-      const edTrans = h('div', { class: 'control' });
-      const bEditor = App.bloque('Crear animación', 'El teclado pasa de un color a otro, en orden.', null, edNombre, edPasos, edColor, edDur, edTrans,
-        h('div', { class: 'an-botones' }, App.boton('Probar', probar, 'chico'), App.boton('Cancelar', cerrarEditor, 'chico'), App.boton('Guardar', guardarEditor, 'primario chico')));
-      function abrirEditor(base) {
-        const anim = base ? JSON.parse(JSON.stringify(base.anim)) : { fundido: true, pasos: [{ c: '#ff0040', ms: 700 }, { c: '#00e0ff', ms: 700 }, { c: '#8a3dff', ms: 700 }] };
-        const n = base ? (base.cat === 'Mía' ? base.n : base.n + ' mía') : 'Mi animación ' + (propias.filter(p => p.anim).length + 1);
-        editor = { e: { n: n.slice(0, 32), cat: 'Mía', anim }, sel: 0, origen: base && base.cat === 'Mía' ? base : null };
-        previa = null;
-        edNombre.value = editor.e.n;
-        edTrans.innerHTML = '';
-        edTrans.append(h('div', { class: 'control-cabeza' }, h('span', {}, 'Cambio entre colores')), App.segmentado(['Suave', 'De golpe'], anim.fundido ? 0 : 1, i => { editor.e.anim.fundido = i === 0; }, true));
-        elegirPaso(0);
-        rotulo(); controles();
-        edNombre.focus();
-      }
-      function pintarPasos() {
-        const pasos = editor.e.anim.pasos;
-        edPasos.innerHTML = '';
-        pasos.forEach((p, i) => edPasos.append(h('button', { type: 'button', class: 'an-paso', 'aria-pressed': i === editor.sel ? 'true' : 'false', style: { '--c': p.c }, 'aria-label': 'Color ' + (i + 1), onclick: () => elegirPaso(i) })));
-        if (pasos.length < 16) edPasos.append(h('button', { type: 'button', class: 'an-paso an-boton', 'aria-label': 'Agregar color', title: 'Agregar color', onclick: () => { pasos.splice(editor.sel + 1, 0, { c: PALETA[pasos.length % PALETA.length], ms: pasoSel().ms }); elegirPaso(editor.sel + 1); } }, '+'));
-        if (pasos.length > 2) edPasos.append(h('button', { type: 'button', class: 'an-paso an-boton', 'aria-label': 'Quitar este color', title: 'Quitar este color', onclick: () => { pasos.splice(editor.sel, 1); elegirPaso(Math.min(editor.sel, pasos.length - 1)); } }, '−'));
-      }
-      function elegirPaso(i) {
-        editor.sel = i;
-        edColor.poner(pasoSel().c);
-        edDur.poner(pasoSel().ms / 1000);
-        pintarPasos();
-      }
-      function cerrarEditor() { editor = null; rotulo(); controles(); }
-      function probar() {
-        vivoAnim = activa = editor.e; velA = 2; animVel.poner(2);
-        mandarAnim();
-        App.aviso('Probando en tu teclado');
-      }
-      async function guardarEditor() {
-        const e = editor.e;
-        e.n = (edNombre.value.trim() || 'Mi animación').slice(0, 32);
-        const k = editor.origen ? propias.indexOf(editor.origen) : -1;
-        if (k >= 0) propias[k] = e; else propias.unshift(e);
-        await App.llamar('datos.guardar', { nombre: 'escenas', valor: propias }).catch(() => { });
-        elegirCat('Mías');
-        aplicar(e);
-        App.aviso('Animación guardada');
+      function editarEn(e) {
+        try { sessionStorage.setItem('yk-anim-editar', JSON.stringify(e ? { i: propias.indexOf(e), n: e.n, anim: e.anim } : null)); } catch (x) { }
+        App.ir('animar');
       }
 
       function azar() {
@@ -468,7 +422,6 @@
       }
 
       async function guardarActual() {
-        if (editor) return guardarEditor();
         const n = await App.dialogo(vivoAnim ? 'Guardar animación' : 'Guardar como escena', null, { si: 'Guardar', campo: vivoAnim || pcAct ? (vivoAnim || pcAct).n : 'Mi escena ' + (propias.length + 1) });
         if (!n) return;
         if (pcAct) {
@@ -507,7 +460,7 @@
         controles();
       }
 
-      acciones.append(...[stream ? App.boton('Crear animación', () => abrirEditor(null), 'chico') : null, fw ? App.boton('Sorpréndeme', azar, 'chico') : null, App.boton('Guardar', guardarActual, 'primario chico')].filter(Boolean));
+      acciones.append(...[stream ? App.boton('Crear animación', () => editarEn(null), 'chico') : null, fw ? App.boton('Sorpréndeme', azar, 'chico') : null, App.boton('Guardar', guardarActual, 'primario chico')].filter(Boolean));
       const bAjustar = App.bloque('Ajustar', null, null, bri, vel, dirCaja, capaCaja, color, arc);
       v.append(
         h('div', { class: 'heroe esc-heroe' },
@@ -516,7 +469,7 @@
         h('div', { class: 'dos' },
           h('div', { class: 'columna' }, h('div', { class: 'esc-barra-filtros' }, filtros), rejilla),
           h('div', { class: 'pegado columna' },
-            bAjustar, bAnim, bPc, bEditor,
+            bAjustar, bAnim, bPc,
             d.barra === false ? null : App.bloque('Barra de luz', null, null, latModos, latBri, latVel, latColor, latArc))));
       pintarRejilla();
       pintarBarraControles();

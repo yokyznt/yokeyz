@@ -1,7 +1,7 @@
 (function () {
   const Paginas = window.Paginas = window.Paginas || {};
   const GRUPOS = [
-    { id: 'luces', titulo: 'Luces', subs: [['escenas', 'Efectos'], ['pintar', 'Pintar']] },
+    { id: 'luces', titulo: 'Luces', subs: [['escenas', 'Efectos'], ['animar', 'Animar'], ['pintar', 'Pintar']] },
     { id: 'teclas', titulo: 'Teclas', subs: [['teclas', 'Reasignar'], ['magnetico', 'Magnético']] },
     { id: 'ajustes', titulo: 'Ajustes', subs: [['ajustes', 'Ajustes']] }
   ];
@@ -39,19 +39,22 @@
   const svg = (d, cls) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', cls || 'ico'); s.innerHTML = d; return s; };
 
   function aviso(texto, error) {
+    if ([...$('#avisos').children].some(x => x.textContent === texto && !x.classList.contains('sale'))) return;
     const a = h('div', { class: 'aviso' + (error ? ' error' : '') }, texto);
     $('#avisos').append(a);
     setTimeout(() => { a.classList.add('sale'); setTimeout(() => a.remove(), 320); }, error ? 4200 : 2400);
   }
 
-  let guardando = 0;
+  let guardando = 0, listoInicio = false;
   async function llamar(metodo, args, opciones) {
     const o = opciones || {};
     if (o.guardar) { guardando++; $('#guardando').classList.add('si'); }
     try {
       return await yk.llamar(metodo, args);
     } catch (e) {
-      if (!o.silencio) aviso(e.message || String(e), true);
+      const msg = e.message || String(e);
+      const sinTeclado = msg === 'Conecta el teclado' || msg === 'desconectado';
+      if (!o.silencio && !(sinTeclado && (!conectado || !listoInicio))) aviso(sinTeclado ? 'Conecta el teclado' : msg, true);
       throw e;
     } finally {
       if (o.guardar && --guardando <= 0) { guardando = 0; $('#guardando').classList.remove('si'); }
@@ -359,6 +362,7 @@
     if (!grupoDe(inicio) || !Paginas[inicio]) inicio = 'escenas';
     await ir(inicio);
     requestAnimationFrame(() => { $('.nav-pildora').classList.add('lista'); });
+    setTimeout(() => { listoInicio = true; }, 4000);
   }
 
   window.App = {
