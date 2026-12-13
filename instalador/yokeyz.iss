@@ -1,4 +1,4 @@
-﻿#define Version "2.0.0"
+﻿#define Version "2.0.1"
 #define Origen "..\dist\Yokeyz"
 
 [Setup]
