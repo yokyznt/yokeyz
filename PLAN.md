@@ -25,3 +25,12 @@
 ## Etapa 4 — Ajustes
 - [ ] Polling, sueño y opciones
 - [ ] Respaldos y restaurar
+
+## Etapa 5 — Universal (2.0)
+- [x] Capacidades por teclado: la UI muestra solo lo que soporta (1.5)
+- [x] QMK VIA/Vial: luces, teclas por capa, macros y respaldos (1.6)
+- [x] Windows Dynamic Lighting y OpenRGB (1.7)
+- [x] Modo básico por software para teclados sin protocolo (1.8)
+- [x] Detección automática, selector solo con 2+ teclados, licencia MIT y SHA-256 (2.0)
+- [x] Compilación pública en GitHub Actions
+- [ ] Probar VIA, Dynamic Lighting y OpenRGB con teclados reales
