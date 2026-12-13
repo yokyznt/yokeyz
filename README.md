@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="../../releases/latest"><img src="https://img.shields.io/badge/descargar-v2.0.1-000000?style=for-the-badge&labelColor=d71921" alt="Descargar"></a>
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/descargar-v2.1.0-000000?style=for-the-badge&labelColor=d71921" alt="Descargar"></a>
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-000000?style=for-the-badge" alt="Windows 10 y 11">
   <img src="https://img.shields.io/badge/.NET-10-000000?style=for-the-badge" alt=".NET 10">
 </p>
@@ -42,10 +42,10 @@
 
 ## Instalar
 
-1. Descarga **`Yokeyz-2.0.1-Setup.exe`** de [Releases](../../releases/latest) y ábrelo. No pide permisos de administrador.
+1. Descarga **`Yokeyz-2.1.0-Setup.exe`** de [Releases](../../releases/latest) y ábrelo. No pide permisos de administrador.
 2. Conecta tu teclado por cable y abre Yokeyz. Lo reconoce solo y dibuja su distribución.
 
-¿Prefieres no instalar nada? Descarga **`Yokeyz-2.0.1-portable.zip`**, descomprímelo y abre `Yokeyz.exe`.
+¿Prefieres no instalar nada? Descarga **`Yokeyz-2.1.0-portable.zip`**, descomprímelo y abre `Yokeyz.exe`.
 
 **Requisitos:** Windows 10 u 11 de 64 bits y Microsoft Edge WebView2 (ya viene en Windows 11; el instalador avisa si falta).
 
@@ -100,7 +100,7 @@ Pruebas: `node --test tests/anim.test.js` y `tests/teclas` (paquetes idénticos 
 Todo el código de Yokeyz está en este repositorio bajo licencia [MIT](LICENSE): cualquiera puede leerlo, compilarlo y comprobar qué hace.
 
 - **Sin telemetría ni cuentas.** Solo se conecta a internet para buscar actualizaciones en GitHub y, en teclados VIA, para descargar el mapa del teclado desde usevia.app.
-- **Verifica tu descarga.** Cada release trae el SHA-256 de sus archivos. En PowerShell: `Get-FileHash .\Yokeyz-2.0.1-Setup.exe`.
+- **Verifica tu descarga.** Cada release trae el SHA-256 de sus archivos. En PowerShell: `Get-FileHash .\Yokeyz-2.1.0-Setup.exe`.
 - **Análisis de VirusTotal** del instalador 2.0.1: **0 de 68 antivirus lo detectan** ([ver reporte](https://www.virustotal.com/gui/file/f588277ecb2c5c0895ba83631f93327e5f7e9dea791f0c83568699a5d976a9d3)).
 - **Compilado en público:** cada release se construye también en [GitHub Actions](https://github.com/yokyznt/yokeyz/actions) y trae `SHA256-github.txt`.
 - **Compílalo tú mismo** con los pasos de abajo y obtendrás el mismo programa.
